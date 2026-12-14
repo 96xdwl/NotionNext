@@ -442,6 +442,12 @@ const nextConfig = {
       }
     ]
 
+    // EdgeOne 构建机的仓库位于 /dev/shm（内存盘），空间有限；
+    // 关闭 webpack 持久化缓存，避免写满磁盘触发 ENOSPC 导致构建失败。
+    if (!dev) {
+      config.cache = false
+    }
+
     // 动态主题：添加 resolve.alias 配置，将动态路径映射到实际路径
     config.resolve.alias['@'] = path.resolve(__dirname)
     config.resolve.alias['lodash.throttle'] = path.resolve(
