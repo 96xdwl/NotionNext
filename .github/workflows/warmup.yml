@@ -1,0 +1,48 @@
+name: Warm up blog cache
+
+on:
+  schedule:
+    - cron: '0 20 * * *'   # UTC 20:00 = 北京时间 04:00
+  workflow_dispatch:
+
+concurrency:
+  group: warmup
+  cancel-in-progress: false
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Build URL list
+        run: |
+          set -eu
+          BASE=https://blog.i5dy.com
+          : > urls.txt
+          # 主要入口优先，冷启动成本最高
+          for p in "" /archive /category /tag /1 /about; do
+            echo "$BASE$p" >> urls.txt
+            if [ -n "$p" ]; then echo "$BASE$p.html" >> urls.txt; fi
+          done
+          # sitemap 全量，去掉后缀后同时生成无后缀与 .html 两种形态
+          curl -s -m 30 "$BASE/sitemap.xml" \
+            | grep -o '<loc>[^<]*' | sed 's/<loc>//' \
+            | while read -r u; do
+                b="${u%.html}"
+                echo "$b"      >> urls.txt
+                echo "$b.html" >> urls.txt
+              done
+          sort -u urls.txt -o urls.txt
+          echo "URL total: $(wc -l < urls.txt)"
+
+      - name: Warm up (parallel x6)
+        run: |
+          cat urls.txt | xargs -P 6 -I XX bash -c '
+            code=$(curl -s -o /dev/null -w "%{http_code}" -m 20 "XX")
+            echo "$code XX"
+          ' > result.txt || true
+          echo "--- summary ---"
+          echo "total : $(wc -l < result.txt)"
+          echo "200   : $(grep -c '^200 ' result.txt || true)"
+          echo "non-200 (top 30):"
+          grep -v '^200 ' result.txt | head -30 || true
