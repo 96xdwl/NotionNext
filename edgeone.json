@@ -46,24 +46,6 @@
       ]
     },
     {
-      "source": "/sitemap*.xml",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=120"
-        }
-      ]
-    },
-    {
-      "source": "/rss/*.xml",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=120"
-        }
-      ]
-    },
-    {
       "source": "/robots.txt",
       "headers": [
         {
