@@ -1,5 +1,11 @@
 {
   "nodeVersion": "22.11.0",
+  "rewrites": [
+    {
+      "source": "/*.html",
+      "destination": "/:splat"
+    }
+  ],
   "headers": [
     {
       "source": "/*",
