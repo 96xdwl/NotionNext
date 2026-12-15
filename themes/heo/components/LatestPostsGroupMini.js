@@ -4,7 +4,6 @@ import { useGlobal } from '@/lib/global'
 // import Image from 'next/image'
 import SmartLink from '@/components/SmartLink'
 import { useRouter } from 'next/router'
-import { postPath } from '../utils/postPath'
 
 /**
  * 最新文章列表
@@ -28,7 +27,7 @@ export default function LatestPostsGroupMini({ latestPosts, siteInfo }) {
       </div>
       {latestPosts.map(post => {
         const selected =
-          currentPath === `${SUB_PATH}${postPath(post)}`
+          currentPath === `${SUB_PATH}/${post.slug}`
         const headerImage = post?.pageCoverThumbnail
           ? post.pageCoverThumbnail
           : siteInfo?.pageCover
