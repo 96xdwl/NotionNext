@@ -38,17 +38,14 @@ const SEO = props => {
     if (!hasWebFontUrl) return
 
     const timeoutId = window.setTimeout(() => {
-      // 使用WebFontLoader字体加载
       loadExternalResource(
         'https://cdnjs.cloudflare.com/ajax/libs/webfont/1.6.28/webfontloader.js',
         'js'
       ).then(url => {
         const WebFont = window?.WebFont
         if (WebFont) {
-          // console.log('LoadWebFont', webFontUrl)
           WebFont.load({
             custom: {
-              // families: ['"LXGW WenKai"'],
               urls: webFontUrl
             }
           })
@@ -151,11 +148,13 @@ const SEO = props => {
     null,
     NOTION_CONFIG
   )
+
   const COMMENT_WEBMENTION_AUTH = siteConfig(
     'COMMENT_WEBMENTION_AUTH',
     null,
     NOTION_CONFIG
   )
+
   const ANALYTICS_BUSUANZI_ENABLE = siteConfig(
     'ANALYTICS_BUSUANZI_ENABLE',
     null,
@@ -331,12 +330,6 @@ const SEO = props => {
 
 /**
  * 生成结构化数据
- * @param {*} meta
- * @param {*} siteInfo
- * @param {*} url
- * @param {*} image
- * @param {*} author
- * @returns
  */
 export const generateStructuredData = (
   meta,
@@ -448,9 +441,18 @@ const getIsoTime = value => {
 }
 
 /**
+ * 取文章规范路径：优先 href（含分类前缀与 .html），否则 slug
+ */
+const resolvePostPath = post => {
+  const href = String(post?.href || '').trim()
+  if (href && href.startsWith('/')) {
+    return href.replace(/^\/+/, '')
+  }
+  return post?.slug
+}
+
+/**
  * 获取SEO信息
- * @param {*} props
- * @param {*} router
  */
 const getSEOMeta = (props, router, locale) => {
   const { post, siteInfo, tag, category, page } = props
@@ -612,7 +614,7 @@ const getSEOMeta = (props, router, locale) => {
           : `${siteInfo?.title} | loading`,
         description: post?.summary,
         type: post?.type,
-        slug: post?.slug,
+        slug: resolvePostPath(post),
         image: post?.pageCoverThumbnail || `${siteInfo?.pageCover}`,
         category,
         tags: post?.tags,
