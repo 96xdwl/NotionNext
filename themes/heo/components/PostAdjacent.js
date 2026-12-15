@@ -6,6 +6,18 @@ import { useEffect, useState } from 'react'
 import CONFIG from '../config'
 
 /**
+ * 取文章站内路径：优先 href（含分类前缀与 .html），没有 href 才退回 slug
+ */
+function postHref(post) {
+  const href = (post?.href ?? '').toString().trim()
+  if (href) {
+    return href.startsWith('/') ? href : `/${href}`
+  }
+  const slug = (post?.slug ?? '').toString().trim()
+  return slug ? `/${slug}` : '/'
+}
+
+/**
  * 上一篇，下一篇文章
  * @param {prev,next} param0
  * @returns
@@ -64,7 +76,7 @@ export default function PostAdjacent({ prev, next }) {
       {/* 移动端 */}
       <section className='lg:hidden pt-8 text-gray-800 items-center text-xs md:text-sm flex flex-col m-1 '>
         <SmartLink
-          href={`/${prev.slug}`}
+          href={postHref(prev)}
           passHref
           className='cursor-pointer justify-between space-y-1 px-5 py-6 rounded-t-xl dark:bg-[var(--heo-color-card-dark)] border dark:border-gray-600 border-b-0 items-center dark:text-white flex flex-col w-full h-18 duration-200'>
           <div className='flex justify-start items-center w-full'>上一篇</div>
@@ -73,7 +85,7 @@ export default function PostAdjacent({ prev, next }) {
           </div>
         </SmartLink>
         <SmartLink
-          href={`/${next.slug}`}
+          href={postHref(next)}
           passHref
           className='cursor-pointer justify-between space-y-1 px-5 py-6 rounded-b-xl dark:bg-[var(--heo-color-card-dark)] border dark:border-gray-600 items-center dark:text-white flex flex-col w-full h-18 duration-200'>
           <div className='flex justify-start items-center w-full'>下一篇</div>
@@ -89,7 +101,7 @@ export default function PostAdjacent({ prev, next }) {
         id='pc-next-post'
         className={`${isShow ? 'mb-5 opacity-100' : '-mb-24 opacity-0'} hidden md:block fixed z-40 right-10 bottom-4 duration-200 transition-all`}>
         <SmartLink
-          href={`/${next.slug}`}
+          href={postHref(next)}
           className='text-sm block p-4 w-72 h-28 cursor-pointer drop-shadow-xl duration transition-all dark:bg-[var(--heo-color-card-dark)] border dark:border-gray-600 bg-[var(--heo-color-card)] dark:text-gray-300 dark:hover:text-[var(--heo-color-accent)] hover:font-bold hover:text-[var(--heo-color-primary)] rounded-lg'>
           <div className='font-semibold'>{locale.COMMON.NEXT_POST}</div>
           <hr className='mt-2 mb-3' />
