@@ -13,7 +13,13 @@ import { resolveArticleCopyrightText } from '@/lib/utils/articleCopyright'
  */
 export default function PostCopyright({ post }) {
   const router = useRouter()
-  const [path, setPath] = useState(siteConfig('LINK') + router.asPath)
+  // 服务端首屏优先用已算好的 href（带分类前缀与 .html），避免出现双斜杠和不带后缀的地址
+  const siteLink = String(siteConfig('LINK') || '').replace(/\/+$/, '')
+  const postHref = (post?.href ?? '').toString().trim()
+  const initialPath = postHref
+    ? `${siteLink}${postHref.startsWith('/') ? postHref : `/${postHref}`}`
+    : `${siteLink}${router.asPath}`
+  const [path, setPath] = useState(initialPath)
   useEffect(() => {
     setPath(window.location.href)
   })
