@@ -1,0 +1,25 @@
+name: restore-page-category
+
+on:
+  push:
+    paths:
+      - '.github/workflows/restore-page-category.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Re-apply page category prefix commit
+        run: |
+          git config user.name "revert-bot"
+          git config user.email "revert-bot@users.noreply.github.com"
+          git revert --no-edit eab274eb09b67146e6cbb54b74118b850b36bba6
+          git log --oneline -6
+          git push origin HEAD:main
