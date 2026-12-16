@@ -5,6 +5,7 @@ import { siteConfig } from '@/lib/config'
 import { resolvePostProps } from '@/lib/db/SiteDataApi'
 import {
   getPseudoStaticRedirect,
+  isPostPublished,
   sanitizeStaticProps
 } from '@/lib/utils/postPath'
 import { useGlobal } from '@/lib/global'
@@ -76,6 +77,15 @@ export async function getStaticProps({ params: { prefix }, locale, revalidateRea
     locale,
     revalidateReason,
   })
+
+  // 未发布（Invisible/Draft）的文章不允许直访
+  if (
+    props.post &&
+    props.post.type === 'Post' &&
+    !isPostPublished(props.post)
+  ) {
+    return { notFound: true, revalidate: 60 }
+  }
 
   // 同一篇文章只保留一种地址：开伪静态 → .html；关伪静态 → 无后缀
   const pseudoStaticRedirect = getPseudoStaticRedirect(

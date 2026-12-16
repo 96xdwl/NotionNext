@@ -1,10 +1,11 @@
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
 import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import { isPostPublished } from '@/lib/utils/postPath'
 
 /**
  * 文章路径清单（供 middleware 做伪静态唯一化 308 使用）
- * 返回 PSEUDO_STATIC 开关与归一化后的文章路径（统一去掉 .html，便于双向比对）
+ * 只收录已发布的文章（Invisible/Draft 不参与，避免把 404 路径当成文章）
  */
 
 const CACHE_TTL_MS = 5 * 60 * 1000
@@ -45,7 +46,7 @@ async function buildPayload() {
   const posts = Array.from(
     new Set(
       pages
-        .filter(page => page && page.type === 'Post')
+        .filter(page => page && page.type === 'Post' && isPostPublished(page))
         .map(page => normalizePath(page.href || page.slug))
         .filter(Boolean)
     )
@@ -66,7 +67,6 @@ export default async function handler(req, res) {
     )
     res.status(200).json(cachePayload)
   } catch (error) {
-    // 出错时返回 ok=false，middleware 据此不跳转（避免方向错的 308）
     console.error('[api/post-paths] failed', error)
     res.status(200).json({ ok: false, enabled: false, posts: [] })
   }
