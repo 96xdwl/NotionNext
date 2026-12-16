@@ -100,6 +100,34 @@ describe('adjustPageProperties', () => {
     expect(page.href).toBe('/manual/a-manual')
   })
 
+  it('does not append .html to pages even when PSEUDO_STATIC is on', () => {
+    const NOTION_CONFIG = {
+      POST_URL_PREFIX: '%category%',
+      POST_URL_PREFIX_MAPPING_CATEGORY: {},
+      PSEUDO_STATIC: true
+    }
+    const aboutPage = { id: 'about-id', type: 'Page', slug: 'about' }
+    const linksPage = { id: 'links-id', type: 'Page', slug: 'links' }
+
+    adjustPageProperties(aboutPage, NOTION_CONFIG)
+    adjustPageProperties(linksPage, NOTION_CONFIG)
+
+    expect(aboutPage.href).toBe('/about')
+    expect(linksPage.href).toBe('/links')
+  })
+
+  it('does not append .html to menus or notices', () => {
+    const NOTION_CONFIG = { PSEUDO_STATIC: true }
+    const menu = { id: 'menu-id', type: 'Menu', slug: '/archive', title: '归档' }
+    const notice = { id: 'notice-id', type: 'Notice', slug: '#' }
+
+    adjustPageProperties(menu, NOTION_CONFIG)
+    adjustPageProperties(notice, NOTION_CONFIG)
+
+    expect(menu.href).toBe('/archive')
+    expect(notice.href).toBe('#')
+  })
+
   it('prefixes category for slug / Nº ID / UUID posts alike', () => {
     const NOTION_CONFIG = {
       POST_URL_PREFIX: '%category%',
@@ -132,6 +160,7 @@ describe('adjustPageProperties', () => {
     adjustPageProperties(notionIdPost, NOTION_CONFIG)
     adjustPageProperties(uuidPost, NOTION_CONFIG)
 
+    expect(slugPost.slug).toBe('technology/example-1.html')
     expect(slugPost.href).toBe('/technology/example-1.html')
     expect(notionIdPost.href).toBe('/technology/44.html')
     expect(uuidPost.href).toBe(`/technology/${id}.html`)
@@ -153,5 +182,18 @@ describe('adjustPageProperties', () => {
     adjustPageProperties(notionIdPost, NOTION_CONFIG)
 
     expect(notionIdPost.href).toBe('/15.html')
+  })
+
+  it('keeps post paths untouched when PSEUDO_STATIC is off', () => {
+    const NOTION_CONFIG = {
+      POST_URL_PREFIX: '%category%',
+      POST_URL_PREFIX_MAPPING_CATEGORY: {},
+      PSEUDO_STATIC: false
+    }
+    const post = { id: 'pid', type: 'Post', slug: 'hello', category: 'chat' }
+
+    adjustPageProperties(post, NOTION_CONFIG)
+
+    expect(post.href).toBe('/chat/hello')
   })
 })
