@@ -53,8 +53,10 @@ function toComparablePath(value: string) {
 }
 
 async function loadPostPaths(origin: string) {
+  // 成功或失败都按 TTL 记录，失败时 60s 内不再重试接口
   const isFresh =
-    pseudoStaticCache.ok && Date.now() - pseudoStaticCache.at < POST_PATHS_TTL_MS
+    pseudoStaticCache.at > 0 &&
+    Date.now() - pseudoStaticCache.at < POST_PATHS_TTL_MS
   if (isFresh) {
     return pseudoStaticCache
   }
@@ -77,6 +79,8 @@ async function loadPostPaths(origin: string) {
       pseudoStaticCache.at = Date.now()
     }
   } catch (err) {
+    // 失败也记时间，避免每个请求都重试一次接口（60s 后再试）
+    pseudoStaticCache.at = Date.now()
     console.error('[pseudo-static] load post paths failed', err)
   }
   return pseudoStaticCache
@@ -91,7 +95,9 @@ async function resolvePseudoStaticRedirect(req: NextRequest) {
   if (!pathname || pathname.startsWith('/api') || pathname.startsWith('/_next')) {
     return null
   }
-  const state = await loadPostPaths(origin)
+  // 自托管时可指定容器内部地址，避免绕回 CDN（如 http://127.0.0.1:3000）
+  const apiOrigin = process.env.INTERNAL_API_ORIGIN || origin
+  const state = await loadPostPaths(apiOrigin)
   if (!state.ok) {
     return null
   }
