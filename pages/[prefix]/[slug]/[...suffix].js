@@ -1,7 +1,10 @@
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
 import { resolvePostProps } from '@/lib/db/SiteDataApi'
-import { getPseudoStaticRedirect } from '@/lib/utils/postPath'
+import {
+  getPseudoStaticRedirect,
+  sanitizeStaticProps
+} from '@/lib/utils/postPath'
 import { getStaticPathsBase } from '@/lib/build/staticPaths'
 import { checkSlugHasMorThanTwoSlash } from '@/lib/utils/post'
 import Slug from '..'
@@ -61,7 +64,7 @@ export async function getStaticProps({
   if (pseudoStaticRedirect) return pseudoStaticRedirect
 
   return {
-    props,
+    props: sanitizeStaticProps(props),
     revalidate: isStaticExport
       ? undefined
       : siteConfig(

@@ -3,7 +3,10 @@ import useNotification from '@/components/Notification'
 import TechGrow from '@/components/TechGrow'
 import { siteConfig } from '@/lib/config'
 import { resolvePostProps } from '@/lib/db/SiteDataApi'
-import { getPseudoStaticRedirect } from '@/lib/utils/postPath'
+import {
+  getPseudoStaticRedirect,
+  sanitizeStaticProps
+} from '@/lib/utils/postPath'
 import { useGlobal } from '@/lib/global'
 import useProtectedPost from '@/hooks/useProtectedPost'
 import ArticleLock from '@/components/ArticleLock'
@@ -83,7 +86,7 @@ export async function getStaticProps({ params: { prefix }, locale, revalidateRea
   if (pseudoStaticRedirect) return pseudoStaticRedirect
 
   return {
-    props,
+    props: sanitizeStaticProps(props),
     revalidate: isStaticExport
       ? undefined
       : siteConfig(

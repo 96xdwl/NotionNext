@@ -7,10 +7,11 @@ import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
  * 返回 PSEUDO_STATIC 开关与归一化后的文章路径（统一去掉 .html，便于双向比对）
  */
 
-let cache: { at: number; payload: any } = { at: 0, payload: null }
 const CACHE_TTL_MS = 5 * 60 * 1000
+let cacheAt = 0
+let cachePayload = null
 
-function normalizePath(value: any) {
+function normalizePath(value) {
   const raw = String(value || '').trim()
   if (!raw) return ''
   if (
@@ -38,9 +39,9 @@ async function buildPayload() {
     locale: BLOG.LANG
   })
 
-  const NOTION_CONFIG = props?.NOTION_CONFIG
+  const NOTION_CONFIG = props && props.NOTION_CONFIG
   const enabled = !!siteConfig('PSEUDO_STATIC', false, NOTION_CONFIG)
-  const pages: any[] = Array.isArray(props?.allPages) ? props.allPages : []
+  const pages = props && Array.isArray(props.allPages) ? props.allPages : []
   const posts = Array.from(
     new Set(
       pages
@@ -53,17 +54,17 @@ async function buildPayload() {
   return { ok: true, enabled, posts, updatedAt: Date.now() }
 }
 
-export default async function handler(req: any, res: any) {
+export default async function handler(req, res) {
   try {
-    if (!cache.payload || Date.now() - cache.at > CACHE_TTL_MS) {
-      cache.payload = await buildPayload()
-      cache.at = Date.now()
+    if (!cachePayload || Date.now() - cacheAt > CACHE_TTL_MS) {
+      cachePayload = await buildPayload()
+      cacheAt = Date.now()
     }
     res.setHeader(
       'Cache-Control',
       'public, max-age=60, stale-while-revalidate=300'
     )
-    res.status(200).json(cache.payload)
+    res.status(200).json(cachePayload)
   } catch (error) {
     // 出错时返回 ok=false，middleware 据此不跳转（避免方向错的 308）
     console.error('[api/post-paths] failed', error)
