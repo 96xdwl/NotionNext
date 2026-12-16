@@ -1,4 +1,5 @@
 import useWindowSize from '@/hooks/useWindowSize'
+import { getPostPath } from '@/lib/utils/postPath'
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
 import { THEMES, saveDarkModeToLocalStorage } from '@/themes/theme'
@@ -28,7 +29,7 @@ export default function CustomContextMenu(props) {
   function handleJumpToRandomPost() {
     const randomIndex = Math.floor(Math.random() * allNavPages.length)
     const randomPost = allNavPages[randomIndex]
-    router.push(`${siteConfig('SUB_PATH', '')}/${randomPost?.slug}`)
+    router.push(getPostPath(randomPost, siteConfig('SUB_PATH', '')))
   }
 
   useLayoutEffect(() => {
