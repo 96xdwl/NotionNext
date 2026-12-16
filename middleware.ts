@@ -41,12 +41,13 @@ const pseudoStaticCache: {
   ok: boolean
   enabled: boolean
   posts: Set<string>
-} = { at: 0, ok: false, enabled: false, posts: new Set() }
+} = { at: 0, ok: false, enabled: false, posts: new Set<string>() }
 
-function toComparablePath(value: string) {
+function toComparablePath(value: string): string {
   const raw = String(value || '').trim()
   if (!raw) return ''
-  const withoutQuery = raw.split('?')[0].split('#')[0]
+  const cutIndex = raw.search(/[?#]/)
+  const withoutQuery = cutIndex === -1 ? raw : raw.slice(0, cutIndex)
   if (!withoutQuery.startsWith('/')) return ''
   const normalized = withoutQuery.replace(/\.html$/i, '').replace(/\/+$/, '')
   return normalized === '/' ? '' : normalized
@@ -67,14 +68,13 @@ async function loadPostPaths(origin: string) {
     if (!response.ok) {
       throw new Error(`status ${response.status}`)
     }
-    const data = await response.json()
+    const data: any = await response.json()
     if (data?.ok === true) {
+      const rawPosts: string[] = Array.isArray(data.posts) ? data.posts : []
       pseudoStaticCache.ok = true
       pseudoStaticCache.enabled = !!data.enabled
       pseudoStaticCache.posts = new Set<string>(
-        (data.posts || [])
-          .map((item: string) => toComparablePath(item))
-          .filter(Boolean)
+        rawPosts.map(item => toComparablePath(item)).filter(Boolean)
       )
       pseudoStaticCache.at = Date.now()
     }

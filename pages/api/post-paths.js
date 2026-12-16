@@ -20,7 +20,8 @@ function normalizePath(value: any) {
   ) {
     return ''
   }
-  const withoutQuery = raw.split('?')[0].split('#')[0]
+  const cutIndex = raw.search(/[?#]/)
+  const withoutQuery = cutIndex === -1 ? raw : raw.slice(0, cutIndex)
   const path = withoutQuery.startsWith('/') ? withoutQuery : `/${withoutQuery}`
   const normalized = path.replace(/\.html$/i, '').replace(/\/+$/, '')
   return normalized === '/' ? '' : normalized
@@ -29,7 +30,7 @@ function normalizePath(value: any) {
 async function buildPayload() {
   const pageIds = String(BLOG.NOTION_PAGE_ID || '').split(',')
   const firstId = pageIds[0] || ''
-  const pageId = firstId.includes(':') ? firstId.split(':')[1] : firstId
+  const pageId = firstId.includes(':') ? firstId.split(':')[1] || '' : firstId
 
   const props = await fetchGlobalAllData({
     from: 'api-post-paths',
@@ -39,9 +40,10 @@ async function buildPayload() {
 
   const NOTION_CONFIG = props?.NOTION_CONFIG
   const enabled = !!siteConfig('PSEUDO_STATIC', false, NOTION_CONFIG)
+  const pages: any[] = Array.isArray(props?.allPages) ? props.allPages : []
   const posts = Array.from(
     new Set(
-      (props?.allPages || [])
+      pages
         .filter(page => page && page.type === 'Post')
         .map(page => normalizePath(page.href || page.slug))
         .filter(Boolean)
