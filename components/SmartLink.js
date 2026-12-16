@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { siteConfig } from '@/lib/config'
-import { toPseudoStaticHref } from '@/lib/utils/postPath'
 
 // 过滤 <a> 标签不能识别的 props
 const filterDOMProps = props => {
@@ -34,8 +33,6 @@ const filterLinkProps = props => {
 
 const SmartLink = ({ href, children, ...rest }) => {
   const LINK = siteConfig('LINK')
-  // 伪静态：站内链接统一补 .html（所有主题共用此组件）
-  const PSEUDO_STATIC = siteConfig('PSEUDO_STATIC', false)
 
   // 获取 URL 字符串用于判断是否是外链
   let urlString = ''
@@ -82,7 +79,7 @@ const SmartLink = ({ href, children, ...rest }) => {
 
   const mergePreservedQueryForObjectHref = value => {
     if (!value || typeof value !== 'object') return value
-    const preservedQuery = getPersistedQuery()
+    const preservedQuery = getPreservedQuerySafe()
     if (Object.keys(preservedQuery).length === 0) return value
     return {
       ...value,
@@ -92,6 +89,8 @@ const SmartLink = ({ href, children, ...rest }) => {
       }
     }
   }
+
+  const getPreservedQuerySafe = () => getPersistedQuery()
 
   if (isExternal) {
     // 对于外部链接，必须是 string 类型
@@ -109,28 +108,10 @@ const SmartLink = ({ href, children, ...rest }) => {
     )
   }
 
-  // 内部链接（可为对象形式），统一补伪静态后缀
-  const applyPseudoStatic = value => {
-    if (!PSEUDO_STATIC) return value
-    if (typeof value === 'string') return toPseudoStaticHref(value, true)
-    if (
-      value &&
-      typeof value === 'object' &&
-      typeof value.pathname === 'string'
-    ) {
-      return {
-        ...value,
-        pathname: toPseudoStaticHref(value.pathname, true)
-      }
-    }
-    return value
-  }
-
-  const mergedHref = applyPseudoStatic(
+  const mergedHref =
     typeof href === 'string'
       ? mergePreservedQueryForStringHref(href)
       : mergePreservedQueryForObjectHref(href)
-  )
 
   return (
     <Link href={mergedHref} {...filterLinkProps(rest)}>
