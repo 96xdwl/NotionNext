@@ -1,0 +1,25 @@
+name: undo-rollback
+
+on:
+  push:
+    paths:
+      - '.github/workflows/undo-rollback.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  undo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Revert the revert commits
+        run: |
+          git config user.name "revert-bot"
+          git config user.email "revert-bot@users.noreply.github.com"
+          git revert --no-edit e1643c9 c097209 a32076a 5d30e55 75914c2
+          git log --oneline -8
+          git push origin HEAD:main
