@@ -79,7 +79,7 @@ const SmartLink = ({ href, children, ...rest }) => {
 
   const mergePreservedQueryForObjectHref = value => {
     if (!value || typeof value !== 'object') return value
-    const preservedQuery = getPreservedQuerySafe()
+    const preservedQuery = getPersistedQuery()
     if (Object.keys(preservedQuery).length === 0) return value
     return {
       ...value,
@@ -89,8 +89,6 @@ const SmartLink = ({ href, children, ...rest }) => {
       }
     }
   }
-
-  const getPreservedQuerySafe = () => getPersistedQuery()
 
   if (isExternal) {
     // 对于外部链接，必须是 string 类型
@@ -108,6 +106,8 @@ const SmartLink = ({ href, children, ...rest }) => {
     )
   }
 
+  // 站内链接原样透传：伪静态 .html 已在数据层只对 type=Post 添加，
+  // 这里再统一补会把 /links、/archive 这类页面也变成 .html
   const mergedHref =
     typeof href === 'string'
       ? mergePreservedQueryForStringHref(href)
