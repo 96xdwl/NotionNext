@@ -1,5 +1,6 @@
 import fs from 'fs'
 
+// trigger run
 const file = 'lib/db/SiteDataApi.js'
 let source = fs.readFileSync(file, 'utf8')
 
