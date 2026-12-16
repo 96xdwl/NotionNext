@@ -1,0 +1,30 @@
+name: patch-rewrite-once
+
+on:
+  push:
+    paths:
+      - 'scripts/tmp-drop-html-rewrite.mjs'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          if [ ! -f scripts/tmp-drop-html-rewrite.mjs ]; then
+            echo 'script gone, skip'
+            exit 0
+          fi
+          node scripts/tmp-drop-html-rewrite.mjs
+          git config user.name "revert-bot"
+          git config user.email "revert-bot@users.noreply.github.com"
+          git add next.config.js
+          git commit -m "fix(url): 删除 .html 重写，改由 getStaticProps 返回 301，避免与唯一化重定向死循环"
+          git push origin HEAD:main
