@@ -1,8 +1,8 @@
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
 import { resolvePostProps } from '@/lib/db/SiteDataApi'
+import { getPseudoStaticRedirect } from '@/lib/utils/postPath'
 import { getStaticPathsBase } from '@/lib/build/staticPaths'
-import { isExport } from '@/lib/utils/buildMode'
 import { checkSlugHasMorThanTwoSlash } from '@/lib/utils/post'
 import Slug from '..'
 
@@ -51,6 +51,14 @@ export async function getStaticProps({
     locale,
     revalidateReason,
   })
+
+  // 同一篇文章只保留一种地址：开伪静态 → .html；关伪静态 → 无后缀
+  const pseudoStaticRedirect = getPseudoStaticRedirect(
+    props.post,
+    [prefix, slug, ...(Array.isArray(suffix) ? suffix : [])],
+    props.NOTION_CONFIG
+  )
+  if (pseudoStaticRedirect) return pseudoStaticRedirect
 
   return {
     props,
