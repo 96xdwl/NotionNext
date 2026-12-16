@@ -1,4 +1,5 @@
 import { siteConfig } from '@/lib/config'
+import { getPostPath } from '@/lib/utils/postPath'
 import { useGlobal } from '@/lib/global'
 import { useRouter } from 'next/router'
 
@@ -15,7 +16,7 @@ export default function ButtonRandomPostMini(props) {
   function handleClick() {
     const randomIndex = Math.floor(Math.random() * latestPosts.length)
     const randomPost = latestPosts[randomIndex]
-    router.push(`${siteConfig('SUB_PATH', '')}/${randomPost?.slug}`)
+    router.push(getPostPath(randomPost, siteConfig('SUB_PATH', '')))
   }
 
   return (
