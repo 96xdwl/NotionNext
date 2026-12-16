@@ -1,0 +1,30 @@
+name: patch-slug-once
+
+on:
+  push:
+    paths:
+      - 'scripts/tmp-slug-normalize.mjs'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          if [ ! -f scripts/tmp-slug-normalize.mjs ]; then
+            echo 'script gone, skip'
+            exit 0
+          fi
+          node scripts/tmp-slug-normalize.mjs
+          git config user.name "revert-bot"
+          git config user.email "revert-bot@users.noreply.github.com"
+          git add lib/db/SiteDataApi.js
+          git commit -m "fix(url): 文章查找忽略 .html 后缀，带与不带后缀都能打开"
+          git push origin HEAD:main
