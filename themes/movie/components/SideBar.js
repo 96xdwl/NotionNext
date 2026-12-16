@@ -1,4 +1,5 @@
 import { siteConfig } from '@/lib/config'
+import { getPostPath, toPseudoStaticHref } from '@/lib/utils/postPath'
 import Live2D from '@/components/Live2D'
 import { useGlobal } from '@/lib/global'
 import SmartLink from '@/components/SmartLink'
@@ -24,7 +25,7 @@ export const SideBar = (props) => {
                                   href={`/category/${category.name}`}
                                   passHref
                                   legacyBehavior>
-                                    <li>  <a href={`/category/${category.name}`} className="text-gray-darkest text-sm">{category.name}({category.count})</a></li>
+                                    <li>  <a href={toPseudoStaticHref(`/category/${category.name}`, siteConfig('PSEUDO_STATIC', false))} className="text-gray-darkest text-sm">{category.name}({category.count})</a></li>
                                 </SmartLink>
                           )
                         })}
@@ -41,7 +42,7 @@ export const SideBar = (props) => {
                         {latestPosts?.map(p => {
                           return (
                               <SmartLink key={p.id} href={`/${p.slug}`} passHref legacyBehavior>
-                                    <li>  <a href={`/${p.slug}`} className="text-gray-darkest text-sm">{p.title}</a></li>
+                                    <li>  <a href={getPostPath(p)} className="text-gray-darkest text-sm">{p.title}</a></li>
                                 </SmartLink>
                           )
                         })}
