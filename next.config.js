@@ -345,12 +345,8 @@ const nextConfig = {
         {
           source: '/rss/feed.json',
           destination: '/api/rss?format=json'
-        },
-        // 伪静态重写
-        {
-          source: '/:path*.html',
-          destination: '/:path*'
         }
+        // 伪静态不再用 rewrite：.html 与无后缀只保留一种，由 getStaticProps 返回 301
       ]
     },
   headers: process.env.EXPORT
