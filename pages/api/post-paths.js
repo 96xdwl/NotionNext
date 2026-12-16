@@ -8,7 +8,7 @@ import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
  */
 
 let cache: { at: number; payload: any } = { at: 0, payload: null }
-const CACHE_TTL_MS = 60 * 1000
+const CACHE_TTL_MS = 5 * 60 * 1000
 
 function normalizePath(value: any) {
   const raw = String(value || '').trim()
@@ -59,7 +59,7 @@ export default async function handler(req: any, res: any) {
     }
     res.setHeader(
       'Cache-Control',
-      'public, max-age=30, stale-while-revalidate=120'
+      'public, max-age=60, stale-while-revalidate=300'
     )
     res.status(200).json(cache.payload)
   } catch (error) {
