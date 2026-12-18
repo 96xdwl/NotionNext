@@ -5,7 +5,6 @@ import ShareBar from '@/components/ShareBar'
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
 import { isBrowser } from '@/lib/utils'
-import { Transition } from '@headlessui/react'
 import dynamic from 'next/dynamic'
 import SmartLink from '@/components/SmartLink'
 import { useRouter } from 'next/router'
@@ -104,19 +103,13 @@ const LayoutBase = props => {
         {/* 顶部导航 */}
         <Header {...props} />
 
-        {/* 顶部嵌入 */}
-        <Transition
-          show={!onLoading}
-          appear={true}
-          enter='transition ease-in-out duration-700 transform order-first'
-          enterFrom='opacity-0 -translate-y-16'
-          enterTo='opacity-100'
-          leave='transition ease-in-out duration-300 transform'
-          leaveFrom='opacity-100'
-          leaveTo='opacity-0 translate-y-16'
-          unmount={false}>
-          {headerSlot}
-        </Transition>
+        {/*
+          顶部嵌入
+          说明：原先这里用 @headlessui/react 的 Transition 做入场动画，
+          首帧带 opacity-0 / translate，hydration 时会造成整页重排（CLS≈1），
+          因此改为直接渲染。
+        */}
+        {headerSlot}
 
         {/* 主区块 */}
         <main
@@ -135,21 +128,12 @@ const LayoutBase = props => {
               {showArticleSwitchPlaceholder ? (
                 <ArticleSwitchPlaceholder />
               ) : (
-                <Transition
-                  show={isArticleSlugPage ? true : !onLoading}
-                  appear={true}
-                  enter='transition ease-in-out duration-700 transform order-first'
-                  enterFrom='opacity-0 translate-y-16'
-                  enterTo='opacity-100'
-                  leave='transition ease-in-out duration-300 transform'
-                  leaveFrom='opacity-100 translate-y-0'
-                  leaveTo='opacity-0 -translate-y-16'
-                  unmount={false}>
+                <>
                   {/* 主区上部嵌入 */}
                   {slotTop}
 
                   {children}
-                </Transition>
+                </>
               )}
             </div>
 
