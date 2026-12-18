@@ -10,7 +10,7 @@ import useAdjustStyle from '@/hooks/useAdjustStyle'
 import { GlobalContextProvider } from '@/lib/global'
 import { getBaseLayoutByTheme } from '@/themes/theme'
 import { useRouter } from 'next/router'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import TanglyMatrixBar from '@/components/TanglyMatrixBar'
 import { getQueryParam } from '../lib/utils'
 import ErrorHandler from '@/lib/utils/errorHandler'
@@ -80,14 +80,15 @@ const MyApp = ({ Component, pageProps }) => {
     )
   }, [configTheme, notionTheme, queryTheme, theme])
 
-  // 整体布局
-  const GLayout = useCallback(
-    props => {
-      const Layout = getBaseLayoutByTheme(theme)
-      return <Layout {...props} />
-    },
-    [theme]
-  )
+  /**
+   * 整体布局
+   *
+   * 这里直接算出主题的 BaseLayout 组件并渲染，不再用一个 useCallback 包出来的
+   * 中间组件去转一手——中间组件的函数身份一旦变化，React 会认为“换了组件类型”，
+   * 于是把整棵树（含 hero）卸载重建，首屏会出现两份主题 DOM 并被计入 CLS。
+   * getBaseLayoutByTheme 内部已按主题缓存 dynamic 组件，因此这里是稳定引用。
+   */
+  const BaseLayout = useMemo(() => getBaseLayoutByTheme(theme), [theme])
 
   const enableClerk = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
   const showMatrixBar =
@@ -111,10 +112,10 @@ const MyApp = ({ Component, pageProps }) => {
             <Component {...pageProps} />
           </>
         ) : (
-          <GLayout {...pageProps}>
+          <BaseLayout {...pageProps}>
             <SEO {...pageProps} />
             <Component {...pageProps} />
-          </GLayout>
+          </BaseLayout>
         )}
         <PWAInstaller NOTION_CONFIG={pageProps?.NOTION_CONFIG} />
         <ExternalPlugins {...pageProps} />
