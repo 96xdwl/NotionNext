@@ -459,6 +459,12 @@ const getSEOMeta = (props, router, locale) => {
   const keyword = router?.query?.s
 
   const TITLE = siteConfig('TITLE')
+  // 站点描述为空时不再拼接占位文案
+  const FALLBACK_SITE_DESCRIPTION = '这是一个由NotionNext生成的站点'
+  const siteDescription =
+    siteInfo?.description && siteInfo?.description !== FALLBACK_SITE_DESCRIPTION
+      ? siteInfo.description
+      : ''
   switch (router.route) {
     case '/': {
       const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
@@ -483,8 +489,10 @@ const getSEOMeta = (props, router, locale) => {
         }
       }
       return {
-        title: `${siteInfo?.title} | ${siteInfo?.description}`,
-        description: `${siteInfo?.description}`,
+        title: siteDescription
+          ? `${siteInfo?.title} | ${siteDescription}`
+          : `${siteInfo?.title}`,
+        description: siteDescription,
         image: `${siteInfo?.pageCover}`,
         slug: '',
         type: 'website'
