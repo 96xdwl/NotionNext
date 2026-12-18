@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   patch:
-    if: github.event.head_commit.message == 'chore(ci): patch seo title once'
+    if: github.event.head_commit.message == 'patch seo title once'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,6 +23,7 @@ jobs:
           old_head = "  const TITLE = siteConfig('TITLE')\n"
           new_head = "\n".join([
               "  const TITLE = siteConfig('TITLE')",
+              "  // 站点描述为空时不再拼接占位文案",
               "  const FALLBACK_SITE_DESCRIPTION = '这是一个由NotionNext生成的站点'",
               "  const siteDescription =",
               "    siteInfo?.description && siteInfo?.description !== FALLBACK_SITE_DESCRIPTION",
