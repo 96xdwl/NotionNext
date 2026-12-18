@@ -1,4 +1,3 @@
-
 // eslint-disable-next-line @next/next/no-document-import-in-page
 import BLOG from '@/blog.config'
 import { resolvePwaThemeColors } from '@/lib/pwa'
@@ -18,18 +17,26 @@ const initialChromeColors = resolvePwaThemeColors({
 /**
  * 首屏关键 CSS。
  * 外部 Tailwind 样式表晚到时，浏览器会先用“裸 HTML”布局一次，
- * 造成首屏 hero / 顶部导航 / 文章卡片的几何跳变（CLS）2
+ * 造成首屏 hero / 顶部导航 / 文章卡片的几何跳变（CLS）。
  * 这里把首屏元素的最终几何用 ID 选择器内联，样式表到达前后布局一致。
+ *
+ * 注意：首页 hero 是 <header id="header">（高 100vh），
+ * 文章页封面是 <div id="header">（高 24rem = 384px，Tailwind 的 h-96）。
+ * 两者 id 同名，这里的规则必须带上标签名分开写，
+ * 否则首页的 100vh 会把文章页封面也拉成满屏、正文被挤到折叠线以下。
  */
 const criticalCss = `
 html{background:#fff}
 body{margin:0;padding:0;background:#fff;color:#1f2937;-webkit-font-smoothing:antialiased}
 img{max-width:100%}
-#top-nav,#sticky-nav{position:fixed;left:0;top:0;width:100%;z-index:20}
+#top-nav,#sticky-nav{position:fixed;left:0;top:0;width:100%;width:100%;z-index:20}
 #search-drawer-wrapper{display:none}
-#header{position:relative;width:100%;height:100vh;min-height:100vh;overflow:hidden;background:#000}
-#header>div{position:absolute;left:0;bottom:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff}
-#header-cover,#header img{width:100%;height:100vh;object-fit:cover;object-position:center}
+header#header{position:relative;width:100%;height:100vh;min-height:100vh;overflow:hidden;background:#000}
+header#header>div{position:absolute;left:0;bottom:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff}
+header#header img{width:100%;height:100vh;object-fit:cover;object-position:center}
+div#header{position:relative;width:100%;height:24rem;overflow:hidden;background:#000}
+div#header>img{position:absolute;top:0;left:0;width:100%;height:24rem;object-fit:cover;object-position:center}
+div#header>header#article-header-cover{position:absolute;top:0;left:0;width:100%;height:24rem;padding:2.5rem 0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center}
 main#wrapper{position:relative;width:100%;min-height:100vh}
 #blog-post-card{overflow:hidden;border-radius:0.75rem}
 #blog-post-card img{width:100%;height:14rem;object-fit:cover;object-position:center}
