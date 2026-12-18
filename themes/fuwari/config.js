@@ -130,7 +130,7 @@ const CONFIG = {
   // 文章页
   // ---------------------------------------------------------------------------
   /** 有 Notion 封面时，在详情页文章卡片内顶部展示封面图（object-cover，不占满屏） */
-  FUWARI_ARTICLE_COVER_HERO: false,
+  FUWARI_ARTICLE_COVER_HERO: true,
   /** 文首：日期、分类、标签等元信息 */
   FUWARI_ARTICLE_META: true,
   /** 分享条 */
