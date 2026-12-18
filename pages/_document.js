@@ -1,3 +1,4 @@
+
 // eslint-disable-next-line @next/next/no-document-import-in-page
 import BLOG from '@/blog.config'
 import { resolvePwaThemeColors } from '@/lib/pwa'
@@ -104,13 +105,7 @@ class MyDocument extends Document {
                     type='font/woff2'
                     crossOrigin='anonymous'
                   />
-                  <link
-                    rel='preload'
-                    href='/vendor/fontawesome/webfonts/fa-brands-400.woff2'
-                    as='font'
-                    type='font/woff2'
-                    crossOrigin='anonymous'
-                  />
+                  {/* fa-brands 字体约 110KB，本主题未使用品牌图标，不再预加载 */}
                 </>
               )}
               <style
