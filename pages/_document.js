@@ -15,6 +15,26 @@ const initialChromeColors = resolvePwaThemeColors({
   fallbackDark: BLOG.BACKGROUND_DARK || '#000000'
 })
 
+/**
+ * 首屏关键 CSS。
+ * 外部 Tailwind 样式表晚到时，浏览器会先用“裸 HTML”布局一次，
+ * 造成首屏 hero / 顶部导航 / 文章卡片的几何跳变（CLS）2
+ * 这里把首屏元素的最终几何用 ID 选择器内联，样式表到达前后布局一致。
+ */
+const criticalCss = `
+html{background:#fff}
+body{margin:0;padding:0;background:#fff;color:#1f2937;-webkit-font-smoothing:antialiased}
+img{max-width:100%}
+#top-nav,#sticky-nav{position:fixed;left:0;top:0;width:100%;z-index:20}
+#search-drawer-wrapper{display:none}
+#header{position:relative;width:100%;height:100vh;min-height:100vh;overflow:hidden;background:#000}
+#header>div{position:absolute;left:0;bottom:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff}
+#header-cover,#header img{width:100%;height:100vh;object-fit:cover;object-position:center}
+main#wrapper{position:relative;width:100%;min-height:100vh}
+#blog-post-card{overflow:hidden;border-radius:0.75rem}
+#blog-post-card img{width:100%;height:14rem;object-fit:cover;object-position:center}
+`
+
 // 预先设置深色模式的脚本内容
 const darkModeScript = `
 (function() {
@@ -83,6 +103,12 @@ class MyDocument extends Document {
     return (
       <Html lang={BLOG.LANG}>
         <Head>
+          {/* 首屏关键 CSS：先于外部样式表生效，避免首屏布局跳变 */}
+          <style
+            id='critical-css'
+            dangerouslySetInnerHTML={{ __html: criticalCss }}
+          />
+
           <link rel='preconnect' href='https://images.unsplash.com' />
           <link rel='dns-prefetch' href='//images.unsplash.com' />
 
