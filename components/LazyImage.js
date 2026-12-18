@@ -215,10 +215,14 @@ export default function LazyImage({
 }
 
 /**
- * 根据窗口尺寸决定压缩图片宽度
+ * 根据窗口尺寸决定图片宽度
+ *
+ * 1. 高分屏按 DPR 提宽（最多 2 倍，避免 3x 屏拉出巨图），并以 IMAGE_COMPRESS_WIDTH 封顶
+ * 2. 同时兼容明文查询参数（width=1080&w=1080）与 Notion 图片代理里
+ *    整个原图地址被 URL 编码后的形式（...%3Fwidth%3D1080...）
+ *    —— 后者过去一直没被改写，导致首屏 hero 固定拉 1080 宽的原图
  * @param {*} src
  * @param {*} maxWidth
- * @returns
  */
 const adjustImgSize = (src, maxWidth) => {
   if (!src) {
@@ -227,23 +231,22 @@ const adjustImgSize = (src, maxWidth) => {
   const screenWidth =
     (typeof window !== 'undefined' && window?.screen?.width) || maxWidth
   const parsedMaxWidth = Number(maxWidth)
+  const dpr =
+    (typeof window !== 'undefined' && Math.min(window.devicePixelRatio || 1, 2)) || 1
+  const preferredWidth =
+    Number(screenWidth) > 0 ? Math.round(Number(screenWidth) * dpr) : 0
   const targetWidth =
     Number.isFinite(parsedMaxWidth) && parsedMaxWidth > 0
-      ? Math.min(screenWidth, parsedMaxWidth)
-      : screenWidth
+      ? Math.min(preferredWidth || parsedMaxWidth, parsedMaxWidth)
+      : preferredWidth || screenWidth
 
   // 屏幕尺寸大于默认图片尺寸，没必要再压缩
   if (!targetWidth) {
     return src
   }
 
-  // 正则表达式，用于匹配 URL 中的 width 参数
-  const widthRegex = /width=\d+/
-  // 正则表达式，用于匹配 URL 中的 w 参数
-  const wRegex = /w=\d+/
-
-  // 使用正则表达式替换 width/w 参数
   return src
-    .replace(widthRegex, `width=${targetWidth}`)
-    .replace(wRegex, `w=${targetWidth}`)
+    .replace(/width=\d+/i, `width=${targetWidth}`)
+    .replace(/([?&])w=\d+/i, `$1w=${targetWidth}`)
+    .replace(/(width|w)%3D\d+/gi, (_, key) => `${key}%3D${targetWidth}`)
 }
