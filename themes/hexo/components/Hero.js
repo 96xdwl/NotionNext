@@ -10,6 +10,32 @@ import NavButtonGroup from './NavButtonGroup'
 let wrapperTop = 0
 
 /**
+ * 首屏区块的关键几何用内联样式固定：
+ * 即使外部 CSS 晚到，hero 也不会从“无样式高度”跳到 100vh，从而避免 CLS。
+ */
+const heroStyle = {
+  position: 'relative',
+  width: '100%',
+  height: '100vh',
+  minHeight: '100vh',
+  backgroundColor: '#000',
+  overflow: 'hidden'
+}
+
+const heroInnerStyle = {
+  position: 'absolute',
+  left: 0,
+  bottom: 0,
+  width: '100%',
+  height: '100%',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  color: '#fff'
+}
+
+/**
  * 顶部全屏大图
  * @returns
  */
@@ -66,10 +92,11 @@ const Hero = props => {
   return (
     <header
       id='header'
-      style={{ zIndex: 1 }}
-      className='w-full h-screen relative bg-black'
-    >
-      <div className='text-white absolute bottom-0 flex flex-col h-full items-center justify-center w-full '>
+      style={{ ...heroStyle, zIndex: 1 }}
+      className='w-full h-screen relative bg-black'>
+      <div
+        style={heroInnerStyle}
+        className='text-white absolute bottom-0 flex flex-col h-full items-center justify-center w-full '>
         {/* 站点标题 */}
         <div className='font-bold text-4xl md:text-5xl shadow-text'>
           {siteInfo?.title || siteConfig('TITLE')}
@@ -87,8 +114,7 @@ const Hero = props => {
         {/* 滚动按钮 */}
         <div
           onClick={scrollToWrapper}
-          className='z-10 cursor-pointer w-full text-center py-4 text-3xl absolute bottom-10 text-white [text-shadow:0_0_0.1em_black,0_0_0.2em_black]'
-        >
+          className='z-10 cursor-pointer w-full text-center py-4 text-3xl absolute bottom-10 text-white [text-shadow:0_0_0.1em_black,0_0_0.2em_black]'>
           <div className='opacity-70 animate-bounce text-xs'>
             {siteConfig('HEXO_SHOW_START_READING', null, CONFIG) &&
               locale.COMMON.START_READING}
