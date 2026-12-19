@@ -1,5 +1,4 @@
 import { siteConfig } from '@/lib/config'
-import Head from 'next/head'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
@@ -74,9 +73,9 @@ const withWidth = (src, width) => {
  * 首屏大图（priority）用 srcset 交给浏览器自己选尺寸。
  *
  * 候选只放 780w 与 1080w 两档：
- * - 手机（390×DPR2≈780）命中 780w，实测 271 KB → 133 KB；
- * - 桌面（1350×DPR1）没有 ≥1350 的候选，回退到最大的 1080w。
- * 如果第三档放 1440w，桌面反而会从 271 KB 跳到 466 KB，所以故意不给。
+ * - 手机（390×DPR2≈780）命中 780w，实测 195 KB → 80 KB；
+ * - 桌面（1350×DPR1）回退到最大的 1080w（等于原图，不额外涨）。
+ * 如果第三档放 1440w，桌面反而会从原图跳到更大文件，所以故意不给。
  */
 const buildPrioritySrcSet = src => {
   if (!src) {
@@ -191,9 +190,8 @@ export default function LazyImage({
   }, [defaultPlaceholderSrc, fallbackSrc, placeholderSrc])
 
   useEffect(() => {
-    // 首屏 priority 图由 <img> 自己（配合下面 <Head> 里的 preload）加载，
-    // 这里不能再 new Image() 预热一次：promise 式预加载会把 src / srcset 各拉一遍，
-    // 实测手机上 780w 和 1080w 两个变体都被请求，白白多传一倍流量。
+    // 首屏 priority 图由 <img> 自己加载（它就在 SSR HTML 里，预扫描就开始下了），
+    // 这里不能再 new Image() 预热一次，否则 src / srcset 各拉一遍。
     if (priority) {
       return
     }
@@ -304,37 +302,19 @@ export default function LazyImage({
     return null
   }
 
+  // 首屏图不再额外发 <link rel=preload>：图片本身就在 SSR HTML 里，
+  // 浏览器预扫描时就会开始下载；再挂一条 imagesrcset 的 preload 反而会
+  // 和 <img> 各选一个候选（实测手机端 780w + 1080w 都下，多花 196KB）。
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img alt={imgProps.alt} {...imgProps} />
-      {/* 预加载 */}
-      {priority && (
-        <Head>
-          {responsiveSrcSet ? (
-            <link
-              rel='preload'
-              as='image'
-              imagesrcset={responsiveSrcSet}
-              imagesizes={responsiveSizes}
-              fetchpriority='high'
-            />
-          ) : (
-            <link
-              rel='preload'
-              as='image'
-              href={adjustImgSize(src, targetImageWidth)}
-              fetchpriority='high'
-            />
-          )}
-        </Head>
-      )}
     </>
   )
 }
 
 /**
- * 根据窗口尺寸决定图片宽度（没有元素上下文时的兜底，例如 priority 图的 preload）
+ * 根据窗口尺寸决定图片宽度（没有元素上下文时的兜底，例如 priority 图）
  *
  * 1. 高分屏按 DPR 提宽（最多 2 倍）
  * 2. 落到取图阶梯上，并以 IMAGE_COMPRESS_WIDTH 封顶
