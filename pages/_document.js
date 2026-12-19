@@ -99,7 +99,7 @@ const darkModeScript = `
   }
 
   var mode = shouldBeDark ? 'dark' : 'light'
-  var bgColor = shouldBeDark ? '#${initialChromeColors.dark}' : '${initialChromeColors.light}'
+  var bgColor = shouldBeDark ? '${initialChromeColors.dark}' : '${initialChromeColors.light}'
   var root = document.documentElement
 
   // 立即设置 html 元素的类与色板，防止首屏白闪
@@ -154,7 +154,7 @@ class MyDocument extends Document {
           <link rel='preconnect' href='https://images.unsplash.com' />
           <link rel='dns-prefetch' href='//images.unsplash.com' />
 
-          {/* Font Awesome：CSS 异步应用；字体只用于子集（见 faSubsetCss） */}
+          {/* Font Awesome：CSS 异步应用；字体只用子集（见 faSubsetCss） */}
           {BLOG.FONT_AWESOME && (
             <>
               <style
