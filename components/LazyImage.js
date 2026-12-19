@@ -31,20 +31,23 @@ const rewriteImgWidth = (src, width) => {
 }
 
 /**
- * 首屏大图（priority）用 srcset 交给浏览器选尺寸：
- * 手机拿 750w、桌面拿 1440w，避免服务端只能输出一个固定宽度
- * （以前 Notion 封面固定拉 1080 宽、单张 266 KB，是移动端 LCP 的主要来源）。
+ * 首屏大图（priority）用 srcset 交给浏览器自己选尺寸。
+ *
+ * 候选只放 780w 与 1080w 两档：
+ * - 手机（390×DPR2≈780）命中 780w，实测 271 KB → 133 KB；
+ * - 桌面（1350×DPR1）没有 ≥1350 的候选，回退到最大的 1080w，与改造前一致，不会比现在更重。
+ * 如果第三档放 1440w，桌面反而会从 271 KB 跳到 466 KB，所以故意不给。
  */
 const buildPrioritySrcSet = src => {
   if (!src) {
     return null
   }
-  const small = rewriteImgWidth(src, 750)
-  const large = rewriteImgWidth(src, 1440)
+  const small = rewriteImgWidth(src, 780)
+  const large = rewriteImgWidth(src, 1080)
   if (!small || !large || small === large) {
     return null
   }
-  return `${small} 750w, ${large} 1440w`
+  return `${small} 780w, ${large} 1080w`
 }
 
 /**
@@ -80,7 +83,7 @@ export default function LazyImage({
   const defaultPlaceholderSrc = siteConfig('IMG_LAZY_LOAD_PLACEHOLDER')
   const imageRef = useRef(null)
 
-  // priority 图优先用调用方传入的 srcSet，否则自动按 750/1440 生成一份
+  // priority 图优先用调用方传入的 srcSet，否则自动按 780/1080 生成一份
   const responsiveSrcSet = srcSet || (priority ? buildPrioritySrcSet(src) : null)
   const responsiveSizes = responsiveSrcSet ? sizes || '100vw' : undefined
   const resolvedSrc = responsiveSrcSet ? src : adjustImgSize(src, targetImageWidth)
