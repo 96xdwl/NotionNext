@@ -88,7 +88,7 @@ const Style = () => {
         color: var(--hexo-color-text-secondary);
       }
 
-      /*  菜单下划线动画 */
+      /*  菜单下划线动画（只用于单行场景：导航项、分类、日期等） */
       #theme-hexo .menu-link {
         text-decoration: none;
         background-image: linear-gradient(
@@ -98,15 +98,34 @@ const Style = () => {
         background-repeat: no-repeat;
         background-position: bottom center;
         background-size: 0 2px;
-        /* 标题折行时 inline 盒子会被拆成多个行盒，背景默认只按整块盒子画一次，
-           下划线就只在一行里露出半截、第二行没有。clone 让每个行盒各自完整画一遍。 */
-        -webkit-box-decoration-break: clone;
-        box-decoration-break: clone;
         transition: background-size 100ms ease-in-out;
       }
 
       #theme-hexo .menu-link:hover {
         background-size: 100% 2px;
+        color: var(--theme-color);
+      }
+
+      /**
+       * 文章标题（line-clamp 限制行数，可能折成两行）改用原生 text-decoration 画下划线。
+       *
+       * 渐变背景的方案在标题折行时会失效：span 是 inline 元素，标题折成两行后 inline 盒被拆成
+       * 两个行盒（实测 440×35 与 48×35），背景只会铺一次，于是第一行的线不满宽、第二行完全没有线。
+       * text-decoration 由浏览器逐行盒绘制，两行都能盖到；用 text-decoration-color 做淡入。
+       */
+      #theme-hexo a[class*='line-clamp-'] .menu-link,
+      #theme-hexo #blog-post-card h2 .menu-link {
+        background-image: none;
+        text-decoration: underline;
+        text-decoration-color: transparent;
+        text-decoration-thickness: 2px;
+        text-underline-offset: 4px;
+        transition: text-decoration-color 120ms ease-in-out;
+      }
+
+      #theme-hexo a[class*='line-clamp-'] .menu-link:hover,
+      #theme-hexo #blog-post-card h2:hover .menu-link {
+        text-decoration-color: var(--theme-color);
         color: var(--theme-color);
       }
 
