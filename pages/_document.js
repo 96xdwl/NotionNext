@@ -40,6 +40,7 @@ div#header>header#article-header-cover{position:absolute;top:0;left:0;width:100%
 main#wrapper{position:relative;width:100%;min-height:100vh}
 #blog-post-card{overflow:hidden;border-radius:0.75rem}
 #blog-post-card img{width:100%;height:14rem;object-fit:cover;object-position:center}
+#__next>[id^="theme-"]~[id^="theme-"]{display:none!important}
 `
 
 // 预先设置深色模式的脚本内容
