@@ -14,6 +14,7 @@ import { useEffect, useMemo } from 'react'
 import TanglyMatrixBar from '@/components/TanglyMatrixBar'
 import { getQueryParam } from '../lib/utils'
 import ErrorHandler from '@/lib/utils/errorHandler'
+import { resolveDailyCover } from '@/lib/utils/dailyCover'
 
 // 各种扩展插件 这个要阻塞引入
 import BLOG from '@/blog.config'
@@ -90,6 +91,32 @@ const MyApp = ({ Component, pageProps }) => {
    */
   const BaseLayout = useMemo(() => getBaseLayoutByTheme(theme), [theme])
 
+  /**
+   * 每日封面：在 App 层统一改写 siteInfo.pageCover，
+   * 所有主题（hexo / heo / matery / fuwari / next …）的 hero 都读这个字段，
+   * 因此换主题不用再逐个改 Hero 组件。原封面留作 pageCoverFallback，
+   * 图片加载失败时还能兜底，不至于首屏变白。
+   */
+  const viewProps = useMemo(() => {
+    const dailyCover = resolveDailyCover(pageProps?.NOTION_CONFIG)
+    if (!dailyCover) {
+      return pageProps
+    }
+    const siteInfo = pageProps?.siteInfo || {}
+    return {
+      ...pageProps,
+      siteInfo: {
+        ...siteInfo,
+        pageCover: dailyCover,
+        pageCoverFallback: siteInfo.pageCover
+      },
+      NOTION_CONFIG: {
+        ...pageProps?.NOTION_CONFIG,
+        HOME_BANNER_IMAGE: dailyCover
+      }
+    }
+  }, [pageProps])
+
   const enableClerk = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
   const showMatrixBar =
     process.env.NEXT_PUBLIC_TANGLY_MATRIX_BAR === 'true' ||
@@ -105,20 +132,20 @@ const MyApp = ({ Component, pageProps }) => {
 
   const content = (
     <AppErrorBoundary>
-      <GlobalContextProvider {...pageProps} clerkEnabled={shouldWrapClerk}>
+      <GlobalContextProvider {...viewProps} clerkEnabled={shouldWrapClerk}>
         {isCustomCommercialShell ? (
           <>
-            <SEO {...pageProps} />
-            <Component {...pageProps} />
+            <SEO {...viewProps} />
+            <Component {...viewProps} />
           </>
         ) : (
-          <BaseLayout {...pageProps}>
-            <SEO {...pageProps} />
-            <Component {...pageProps} />
+          <BaseLayout {...viewProps}>
+            <SEO {...viewProps} />
+            <Component {...viewProps} />
           </BaseLayout>
         )}
         <PWAInstaller NOTION_CONFIG={pageProps?.NOTION_CONFIG} />
-        <ExternalPlugins {...pageProps} />
+        <ExternalPlugins {...viewProps} />
       </GlobalContextProvider>
     </AppErrorBoundary>
   )
