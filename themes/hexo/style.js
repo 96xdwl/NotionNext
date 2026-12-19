@@ -98,6 +98,10 @@ const Style = () => {
         background-repeat: no-repeat;
         background-position: bottom center;
         background-size: 0 2px;
+        /* 标题折行时 inline 盒子会被拆成多个行盒，背景默认只按整块盒子画一次，
+           下划线就只在一行里露出半截、第二行没有。clone 让每个行盒各自完整画一遍。 */
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
         transition: background-size 100ms ease-in-out;
       }
 
