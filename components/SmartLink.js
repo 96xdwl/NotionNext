@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { useRouter } from 'next/router'
 import { siteConfig } from '@/lib/config'
 
 // 过滤 <a> 标签不能识别的 props
@@ -114,7 +115,61 @@ const SmartLink = ({ href, children, ...rest }) => {
       : mergePreservedQueryForObjectHref(href)
 
   return (
-    <Link href={mergedHref} {...filterLinkProps(rest)}>
+    <InternalLink href={mergedHref} {...filterLinkProps(rest)}>
+      {children}
+    </InternalLink>
+  )
+}
+
+/**
+ * 站内链接。
+ *
+ * 默认关闭 Next 的“进入视口就预取”：首屏会一口气拉十来个 _next/data/*.json
+ * （实测首页 10 个请求 / 258KB，包含 links、about、每篇文章），用户大多根本不会点，
+ * 移动端流量纯属白烧。改成 hover / focus / touch 时才预取，点下去的体验基本不变。
+ * 个别场景确实需要提前预取时，传 prefetch={true} 即可恢复默认行为。
+ */
+const InternalLink = ({
+  href,
+  prefetch,
+  onMouseEnter,
+  onFocus,
+  onTouchStart,
+  children,
+  ...rest
+}) => {
+  const router = useRouter()
+
+  const intentPrefetch = () => {
+    if (prefetch === true) return
+    if (!href) return
+    if (typeof href === 'string') {
+      if (href.startsWith('#') || href.startsWith('http')) return
+    }
+    try {
+      router.prefetch(href)
+    } catch (e) {
+      // 预取失败不影响跳转
+    }
+  }
+
+  return (
+    <Link
+      href={href}
+      prefetch={prefetch ?? false}
+      onMouseEnter={e => {
+        intentPrefetch()
+        onMouseEnter?.(e)
+      }}
+      onFocus={e => {
+        intentPrefetch()
+        onFocus?.(e)
+      }}
+      onTouchStart={e => {
+        intentPrefetch()
+        onTouchStart?.(e)
+      }}
+      {...rest}>
       {children}
     </Link>
   )
