@@ -94,8 +94,10 @@ const MyApp = ({ Component, pageProps }) => {
   /**
    * 每日封面：在 App 层统一改写 siteInfo.pageCover，
    * 所有主题（hexo / heo / matery / fuwari / next …）的 hero 都读这个字段，
-   * 因此换主题不用再逐个改 Hero 组件。原封面留作 pageCoverFallback，
-   * 图片加载失败时还能兜底，不至于首屏变白。
+   * 因此换主题不用再逐个改 Hero 组件。
+   *
+   * 唯一配置入口是 HOME_BANNER_IMAGE（见 lib/utils/dailyCover.js）：
+   * 填普通图片地址就是固定封面，填带 {ymd} 的模板就是每日换图，留空则维持原样。
    */
   const viewProps = useMemo(() => {
     const dailyCover = resolveDailyCover(pageProps?.NOTION_CONFIG)
@@ -103,12 +105,18 @@ const MyApp = ({ Component, pageProps }) => {
       return pageProps
     }
     const siteInfo = pageProps?.siteInfo || {}
+    // 原封面留作加载失败时的兜底；若它本身还是没实例化的模板（含 { ），就别拿来兜底
+    const rawFallback = siteInfo.pageCover
+    const pageCoverFallback =
+      typeof rawFallback === 'string' && !rawFallback.includes('{')
+        ? rawFallback
+        : ''
     return {
       ...pageProps,
       siteInfo: {
         ...siteInfo,
         pageCover: dailyCover,
-        pageCoverFallback: siteInfo.pageCover
+        pageCoverFallback
       },
       NOTION_CONFIG: {
         ...pageProps?.NOTION_CONFIG,
