@@ -96,13 +96,17 @@ export default function LazyImage({
   const [imageLoaded, setImageLoaded] = useState(Boolean(priority && src))
 
   /**
-   * 占位图加载成功
+   * 图片加载完成（含首屏 priority 图）
    */
-  const handleThumbnailLoaded = () => {
+  const handleImageLoaded = useCallback(() => {
     if (typeof onLoad === 'function') {
-      // onLoad() // 触发传递的onLoad回调函数
+      onLoad()
     }
-  }
+    setImageLoaded(true)
+    if (imageRef.current) {
+      imageRef.current.classList.remove('lazy-image-placeholder')
+    }
+  }, [onLoad])
 
   const handleImageError = useCallback(() => {
     if (imageRef.current) {
@@ -120,35 +124,16 @@ export default function LazyImage({
   }, [defaultPlaceholderSrc, fallbackSrc, placeholderSrc])
 
   useEffect(() => {
-    const adjustedImageSrc = responsiveSrcSet
-      ? src
-      : adjustImgSize(src, targetImageWidth) || defaultPlaceholderSrc
-    const imageElement = imageRef.current
-    const handleImageLoaded = () => {
-      if (typeof onLoad === 'function') {
-        onLoad()
-      }
-      setImageLoaded(true)
-      if (imageRef.current) {
-        imageRef.current.classList.remove('lazy-image-placeholder')
-      }
-    }
-
-    // 如果是优先级图片，直接加载
+    // 首屏 priority 图由 <img> 自己（配合下面 <Head> 里的 preload）加载，
+    // 这里不能再 new Image() 预热一次：promise 式预加载会把 src / srcset 各拉一遍，
+    // 实测手机上 780w 和 1080w 两个变体都被请求，白白多传一倍流量。
     if (priority) {
-      const img = new Image()
-      img.src = responsiveSrcSet ? src : adjustedImageSrc
-      if (responsiveSrcSet) {
-        img.sizes = responsiveSizes
-        img.srcset = responsiveSrcSet
-      }
-      img.onload = () => {
-        setCurrentSrc(adjustedImageSrc)
-        handleImageLoaded(adjustedImageSrc)
-      }
-      img.onerror = handleImageError
       return
     }
+
+    const adjustedImageSrc =
+      adjustImgSize(src, targetImageWidth) || defaultPlaceholderSrc
+    const imageElement = imageRef.current
 
     // 检查浏览器是否支持IntersectionObserver
     if (!window.IntersectionObserver) {
@@ -157,7 +142,7 @@ export default function LazyImage({
       img.src = adjustedImageSrc
       img.onload = () => {
         setCurrentSrc(adjustedImageSrc)
-        handleImageLoaded(adjustedImageSrc)
+        handleImageLoaded()
       }
       img.onerror = handleImageError
       return
@@ -176,7 +161,7 @@ export default function LazyImage({
             img.src = adjustedImageSrc
             img.onload = () => {
               setCurrentSrc(adjustedImageSrc)
-              handleImageLoaded(adjustedImageSrc)
+              handleImageLoaded()
             }
             img.onerror = handleImageError
 
@@ -201,15 +186,11 @@ export default function LazyImage({
     }
   }, [
     src,
-    responsiveSrcSet,
-    responsiveSizes,
-    targetImageWidth,
     priority,
+    targetImageWidth,
     defaultPlaceholderSrc,
-    fallbackSrc,
     handleImageError,
-    onLoad,
-    placeholderSrc
+    handleImageLoaded
   ])
 
   // 动态添加width、height和className属性，仅在它们为有效值时添加
@@ -218,7 +199,7 @@ export default function LazyImage({
     src: currentSrc,
     'data-src': src, // 存储原始图片地址
     alt: resolvedAlt,
-    onLoad: handleThumbnailLoaded,
+    onLoad: handleImageLoaded,
     onError: handleImageError,
     className: `${className || ''}${imageLoaded ? '' : ' lazy-image-placeholder'}`,
     style: {
