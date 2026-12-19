@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { useRouter } from 'next/router'
+import { useEffect, useRef } from 'react'
 import { siteConfig } from '@/lib/config'
 
 // 过滤 <a> 标签不能识别的 props
@@ -122,12 +123,27 @@ const SmartLink = ({ href, children, ...rest }) => {
 }
 
 /**
+ * 每个页面最多预取多少个“进入视口的链接”。
+ *
+ * 一页里链接很多（文章列表十几二十个），全放开等于回到旧行为；
+ * 只预取首屏这几张卡就足够把点击延迟压到 0，往下滚动再遇到的新链接不再预取，
+ * 交给 hover / touch 时的 intent 预取。
+ */
+const VIEWPORT_PREFETCH_BUDGET = 6
+let budgetLeft = VIEWPORT_PREFETCH_BUDGET
+let budgetPath = ''
+
+/**
  * 站内链接。
  *
- * 默认关闭 Next 的“进入视口就预取”：首屏会一口气拉十来个 _next/data/*.json
- * （实测首页 10 个请求 / 258KB，包含 links、about、每篇文章），用户大多根本不会点，
- * 移动端流量纯属白烧。改成 hover / focus / touch 时才预取，点下去的体验基本不变。
- * 个别场景确实需要提前预取时，传 prefetch={true} 即可恢复默认行为。
+ * 不用 next/link 自带的“进入视口就预取”（它会把整页链接全预取，实测首页
+ * 10 个 _next/data 请求 / 258KB，绠大多数根本不会点）。改成两级：
+ *
+ * 1) 链接进入视口（下方预留 300px）→ 空闲时预取，最多前 6 个：
+ *    首屏卡片的 JSON + 路由 chunk 提前就位，点下去就是即时打开；
+ * 2) 鼠标移入 / focus / 触摸时再补一次 intent 预取，覆盖滚动后才出现的链接。
+ *
+ * 需要完全恢复 next/link 默认行为时传 prefetch={true}。
  */
 const InternalLink = ({
   href,
@@ -139,13 +155,17 @@ const InternalLink = ({
   ...rest
 }) => {
   const router = useRouter()
+  const anchorRef = useRef(null)
 
-  const intentPrefetch = () => {
-    if (prefetch === true) return
-    if (!href) return
+  const canPrefetch = () => {
+    if (!href) return false
     if (typeof href === 'string') {
-      if (href.startsWith('#') || href.startsWith('http')) return
+      if (href.startsWith('#') || href.startsWith('http')) return false
     }
+    return true
+  }
+
+  const prefetchOnce = () => {
     try {
       router.prefetch(href)
     } catch (e) {
@@ -153,8 +173,51 @@ const InternalLink = ({
     }
   }
 
+  const intentPrefetch = () => {
+    if (prefetch === true) return
+    if (!canPrefetch()) return
+    prefetchOnce()
+  }
+
+  useEffect(() => {
+    if (prefetch === true) return
+    if (!canPrefetch()) return
+    const el = anchorRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+
+    // 换页后重置预算
+    if (budgetPath !== router.asPath) {
+      budgetPath = router.asPath
+      budgetLeft = VIEWPORT_PREFETCH_BUDGET
+    }
+
+    let done = false
+    const observer = new IntersectionObserver(
+      entries => {
+        entries.forEach(entry => {
+          if (done || !entry.isIntersecting) return
+          done = true
+          observer.disconnect()
+          if (budgetLeft <= 0) return
+          budgetLeft -= 1
+          const run = () => prefetchOnce()
+          if (typeof window !== 'undefined' && window.requestIdleCallback) {
+            window.requestIdleCallback(run, { timeout: 2000 })
+          } else {
+            setTimeout(run, 200)
+          }
+        })
+      },
+      { rootMargin: '300px 0px' }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [href, prefetch, router.asPath])
+
   return (
     <Link
+      ref={anchorRef}
       href={href}
       prefetch={prefetch ?? false}
       onMouseEnter={e => {
