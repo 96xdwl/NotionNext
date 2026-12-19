@@ -133,6 +133,11 @@ const VIEWPORT_PREFETCH_BUDGET = 6
 let budgetLeft = VIEWPORT_PREFETCH_BUDGET
 let budgetPath = ''
 
+// 导航栏 / 侧栏的链接不参与视口预取：它们的 JSON 又大又基本不会被点
+// （实测 archive 27KB、about 45KB、links 48KB），还会把预算吃光，
+// 真正要点的文章卡片反而轮不到。
+const SKIP_PREFETCH_AREA = 'header, nav, aside, footer'
+
 /**
  * 站内链接。
  *
@@ -184,6 +189,7 @@ const InternalLink = ({
     if (!canPrefetch()) return
     const el = anchorRef.current
     if (!el || typeof IntersectionObserver === 'undefined') return
+    if (el.closest(SKIP_PREFETCH_AREA)) return
 
     // 换页后重置预算
     if (budgetPath !== router.asPath) {
