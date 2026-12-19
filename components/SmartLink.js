@@ -138,6 +138,11 @@ let budgetPath = ''
 // 真正要点的文章卡片反而轮不到。
 const SKIP_PREFETCH_AREA = 'header, nav, aside, footer'
 
+// 视口预取只针对文章页（本站文章链接以 .html 结尾）。
+// 标签 / 分类 / 归档这些页面的 JSON 不便宜（tag 17KB、archive 27KB），
+// 一旦被预算占用，真正要点的文章卡就轮不到了。
+const VIEWPORT_PREFETCH_HREF = /\.html(?:\?|#|$)/
+
 /**
  * 站内链接。
  *
@@ -187,6 +192,9 @@ const InternalLink = ({
   useEffect(() => {
     if (prefetch === true) return
     if (!canPrefetch()) return
+    const hrefPath =
+      typeof href === 'string' ? href : (href && href.pathname) || ''
+    if (!VIEWPORT_PREFETCH_HREF.test(hrefPath)) return
     const el = anchorRef.current
     if (!el || typeof IntersectionObserver === 'undefined') return
     if (el.closest(SKIP_PREFETCH_AREA)) return
