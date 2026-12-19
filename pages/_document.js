@@ -101,6 +101,16 @@ const darkModeScript = `
 })()
 `
 
+// 异步引入样式表：先 preload，下一帧再切成 stylesheet，避免阻塞首屏绘制
+const asyncStyleScript = `
+requestAnimationFrame(function(){
+  ;['font-awesome-css', 'font-awesome-subset-css'].forEach(function(id){
+    var l = document.getElementById(id)
+    if (l) l.rel = 'stylesheet'
+  })
+})
+`
+
 class MyDocument extends Document {
   static async getInitialProps(ctx) {
     const initialProps = await Document.getInitialProps(ctx)
@@ -120,28 +130,10 @@ class MyDocument extends Document {
           <link rel='preconnect' href='https://images.unsplash.com' />
           <link rel='dns-prefetch' href='//images.unsplash.com' />
 
-          {/* 预加载字体 */}
+          {/* Font Awesome：只加载图标子集字体（原字体 solid 147KB + brands 107KB，
+              这里换成 5.5KB / 3.9KB 的子集，直接内联在 subset.css 里，省掉两次字体请求） */}
           {BLOG.FONT_AWESOME && (
             <>
-              {isLocalFontAwesome && (
-                <>
-                  <link
-                    rel='preload'
-                    href='/vendor/fontawesome/webfonts/fa-solid-900.woff2'
-                    as='font'
-                    type='font/woff2'
-                    crossOrigin='anonymous'
-                  />
-                  <link
-                    rel='preload'
-                    href='/vendor/fontawesome/webfonts/fa-regular-400.woff2'
-                    as='font'
-                    type='font/woff2'
-                    crossOrigin='anonymous'
-                  />
-                  {/* fa-brands 字体约 110KB，本主题未使用品牌图标，不再预加载 */}
-                </>
-              )}
               <style
                 dangerouslySetInnerHTML={{
                   __html:
@@ -154,14 +146,23 @@ class MyDocument extends Document {
                 as='style'
                 href={BLOG.FONT_AWESOME}
               />
-              <script
-                dangerouslySetInnerHTML={{
-                  __html:
-                    "requestAnimationFrame(function(){var l=document.getElementById('font-awesome-css');if(l)l.rel='stylesheet'})"
-                }}
-              />
+              {isLocalFontAwesome && (
+                <link
+                  id='font-awesome-subset-css'
+                  rel='preload'
+                  as='style'
+                  href='/vendor/fontawesome/css/subset.css'
+                />
+              )}
+              <script dangerouslySetInnerHTML={{ __html: asyncStyleScript }} />
               <noscript>
                 <link rel='stylesheet' href={BLOG.FONT_AWESOME} />
+                {isLocalFontAwesome && (
+                  <link
+                    rel='stylesheet'
+                    href='/vendor/fontawesome/css/subset.css'
+                  />
+                )}
               </noscript>
             </>
           )}
