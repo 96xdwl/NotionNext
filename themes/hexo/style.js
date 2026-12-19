@@ -123,6 +123,15 @@ const Style = () => {
         transition: text-decoration-color 120ms ease-in-out;
       }
 
+      /**
+       * line-clamp 容器是 overflow: hidden，最后一行标题的下划线正好压在内容盒底边，
+       * 下半截被裁掉，于是同一张卡上第一行是 2px、最后一行只剩 1px（肉眼就是粗细不一致）。
+       * 留 2px 底部内边距把线完整露出来，文字位置不变。
+       */
+      #theme-hexo a[class*='line-clamp-'] {
+        padding-bottom: 2px;
+      }
+
       #theme-hexo a[class*='line-clamp-'] .menu-link:hover,
       #theme-hexo #blog-post-card h2:hover .menu-link {
         text-decoration-color: var(--theme-color);
