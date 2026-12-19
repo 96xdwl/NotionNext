@@ -2,6 +2,28 @@ import { siteConfig } from '@/lib/config'
 import Head from 'next/head'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+/**
+ * Notion 图片代理地址：
+ * - https://www.notion.so/image/<enc>?table=block&id=...
+ * - https://img.notionusercontent.com/...
+ *
+ * 两者都支持 &width=N：由 Notion 服务端按宽度重出图，且返回的就是 WebP。
+ * 实测同一张封面：原图 195KB → width=900 80KB → width=400 26KB。
+ * 第三方图片 CDN（wsrv.nl 等）回源会被 Notion 拒（403），所以只能靠官方代理缩。
+ */
+const NOTION_IMAGE_RE = /^https?:\/\/((www\.)?notion\.so\/image\/|img\.notionusercontent\.com\/)/i
+
+// 取图宽度阶梯：400 / 560 / 720 / 900 / 1080。超过 1080 就是原图，再大没意义
+const WIDTH_STEPS = [400, 560, 720, 900, 1080]
+
+const quantizeWidth = width => {
+  const w = Math.round(Number(width) || 0)
+  if (!w) {
+    return 0
+  }
+  return WIDTH_STEPS.find(step => step >= w) || WIDTH_STEPS[WIDTH_STEPS.length - 1]
+}
+
 const getTargetImageWidth = (width, maxWidth) => {
   const parsedWidth = Number(width)
   const parsedMaxWidth = Number(maxWidth)
@@ -30,24 +52,67 @@ const rewriteImgWidth = (src, width) => {
     .replace(/(width|w)%3D\d+/gi, (_, key) => `${key}%3D${width}`)
 }
 
+const hasWidthParam = src =>
+  /[?&](w|width)=\d+/i.test(src) || /(w|width)%3D\d+/i.test(src)
+
+/**
+ * 统一入口：先把已有的宽度参数改掉；Notion 代理地址本来就没有 width，则追加一个。
+ * 非 Notion 域名（如自建图床）不动，避免拼出无效参数。
+ */
+const withWidth = (src, width) => {
+  if (!src || !width) {
+    return src
+  }
+  const rewritten = rewriteImgWidth(src, width)
+  if (hasWidthParam(rewritten) || !NOTION_IMAGE_RE.test(rewritten)) {
+    return rewritten
+  }
+  return `${rewritten}${rewritten.includes('?') ? '&' : '?'}width=${width}`
+}
+
 /**
  * 首屏大图（priority）用 srcset 交给浏览器自己选尺寸。
  *
  * 候选只放 780w 与 1080w 两档：
  * - 手机（390×DPR2≈780）命中 780w，实测 271 KB → 133 KB；
- * - 桌面（1350×DPR1）没有 ≥1350 的候选，回退到最大的 1080w，与改造前一致，不会比现在更重。
+ * - 桌面（1350×DPR1）没有 ≥1350 的候选，回退到最大的 1080w。
  * 如果第三档放 1440w，桌面反而会从 271 KB 跳到 466 KB，所以故意不给。
  */
 const buildPrioritySrcSet = src => {
   if (!src) {
     return null
   }
-  const small = rewriteImgWidth(src, 780)
-  const large = rewriteImgWidth(src, 1080)
+  const small = withWidth(src, 780)
+  const large = withWidth(src, 1080)
   if (!small || !large || small === large) {
     return null
   }
   return `${small} 780w, ${large} 1080w`
+}
+
+/**
+ * 根据元素实际占位宽度算取图宽度（CSS px × DPR，DPR 封顶 2，再封顶 IMAGE_COMPRESS_WIDTH）
+ */
+const measureTargetWidth = el => {
+  if (!el || typeof window === 'undefined') {
+    return 0
+  }
+  const rect = el.getBoundingClientRect()
+  const layoutWidth = rect.width || el.clientWidth || 0
+  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+  return Math.round(layoutWidth * dpr)
+}
+
+/**
+ * 把目标像素宽落到阶梯上，再拼成最终地址
+ */
+const fitImageWidth = (src, pixelWidth) => {
+  if (!src) {
+    return null
+  }
+  const maxWidth = Number(siteConfig('IMAGE_COMPRESS_WIDTH')) || 1080
+  const target = Math.min(quantizeWidth(pixelWidth) || maxWidth, maxWidth)
+  return withWidth(src, target)
 }
 
 /**
@@ -86,7 +151,9 @@ export default function LazyImage({
   // priority 图优先用调用方传入的 srcSet，否则自动按 780/1080 生成一份
   const responsiveSrcSet = srcSet || (priority ? buildPrioritySrcSet(src) : null)
   const responsiveSizes = responsiveSrcSet ? sizes || '100vw' : undefined
-  const resolvedSrc = responsiveSrcSet ? src : adjustImgSize(src, targetImageWidth)
+  const resolvedSrc = responsiveSrcSet
+    ? src
+    : adjustImgSize(src, targetImageWidth)
 
   const [currentSrc, setCurrentSrc] = useState(
     priority && src
@@ -131,13 +198,19 @@ export default function LazyImage({
       return
     }
 
-    const adjustedImageSrc =
-      adjustImgSize(src, targetImageWidth) || defaultPlaceholderSrc
     const imageElement = imageRef.current
+
+    // 按元素实际占位宽度取图：卡片在 3 列网格里只有 380px 宽，
+    // 之前一律按屏幕宽×DPR 取 1080，白白多传一倍以上
+    const pickSrc = el =>
+      fitImageWidth(src, measureTargetWidth(el)) ||
+      adjustImgSize(src, targetImageWidth) ||
+      defaultPlaceholderSrc
 
     // 检查浏览器是否支持IntersectionObserver
     if (!window.IntersectionObserver) {
       // 降级处理：直接加载图片
+      const adjustedImageSrc = pickSrc(imageElement)
       const img = new Image()
       img.src = adjustedImageSrc
       img.onload = () => {
@@ -152,6 +225,7 @@ export default function LazyImage({
       entries => {
         entries.forEach(entry => {
           if (entry.isIntersecting) {
+            const adjustedImageSrc = pickSrc(entry.target)
             // 预加载图片
             const img = new Image()
             // 设置图片解码优先级
@@ -260,10 +334,11 @@ export default function LazyImage({
 }
 
 /**
- * 根据窗口尺寸决定图片宽度（仅用于非 srcset 场景）
+ * 根据窗口尺寸决定图片宽度（没有元素上下文时的兜底，例如 priority 图的 preload）
  *
- * 1. 高分屏按 DPR 提宽（最多 2 倍，避免 3x 屏拉出巨图），并以 IMAGE_COMPRESS_WIDTH 封顶
- * 2. 同时兼容明文查询参数与 Notion 图片代理里被 URL 编码后的形式
+ * 1. 高分屏按 DPR 提宽（最多 2 倍）
+ * 2. 落到取图阶梯上，并以 IMAGE_COMPRESS_WIDTH 封顶
+ * 3. 同时兼容明文查询参数与 Notion 图片代理里被 URL 编码后的形式
  * @param {*} src
  * @param {*} maxWidth
  */
@@ -288,5 +363,5 @@ const adjustImgSize = (src, maxWidth) => {
     return src
   }
 
-  return rewriteImgWidth(src, targetWidth)
+  return withWidth(src, quantizeWidth(targetWidth) || targetWidth)
 }
