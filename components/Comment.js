@@ -54,6 +54,49 @@ const Comment = ({ frontMatter, className }) => {
     }
   }, [frontMatter])
 
+  /**
+   * Twikoo 预热：评论区还在屏幕外时先把连接建好、把云函数唤醒
+   * - preconnect 到 envId 与 CDN 两个域：省掉 DNS + TLS（约 0.3~0.6s）
+   * - idle 后发一次 GET：GET 是「简单请求」，不触发 CORS 预检，只用于唤醒函数实例
+   * 每个页面视图只做一次；任何一步失败都静默，不影响评论本身
+   */
+  useEffect(() => {
+    if (!isBrowser || !isCommentProviderEnabled(COMMENT_TWIKOO_ENV_ID)) {
+      return
+    }
+
+    const links = []
+    const addPreconnect = (url, useCors) => {
+      try {
+        const link = document.createElement('link')
+        link.rel = 'preconnect'
+        link.href = new URL(url).origin
+        if (useCors) {
+          // 和 Twikoo 的 fetch(cors) 保持一致的凭据模式，连接才能真的被复用
+          link.crossOrigin = 'anonymous'
+        }
+        document.head.appendChild(link)
+        links.push(link)
+      } catch (e) {}
+    }
+
+    addPreconnect(COMMENT_TWIKOO_ENV_ID, true)
+    addPreconnect(siteConfig('COMMENT_TWIKOO_CDN_URL'), false)
+
+    const timer = window.setTimeout(() => {
+      fetch(COMMENT_TWIKOO_ENV_ID, {
+        method: 'GET',
+        mode: 'cors',
+        cache: 'no-store'
+      }).catch(() => {})
+    }, 1500)
+
+    return () => {
+      window.clearTimeout(timer)
+      links.forEach(link => link.remove())
+    }
+  }, [COMMENT_TWIKOO_ENV_ID])
+
   useEffect(() => {
     if (!isBrowser || !router.isReady) {
       return
