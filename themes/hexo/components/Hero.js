@@ -33,6 +33,46 @@ const heroInnerStyle = {
 }
 
 /**
+ * 窄屏（手机 / 小屏平板）用的小图断点
+ */
+const NARROW_COVER_MAX_WIDTH = 820
+
+/**
+ * 把封面地址拆成「桌面原图 + 窄屏小图」两条背景图声明。
+ *
+ * 必应每日一图这类图源本身带 w/h 尺寸参数：1280x720 约 148KB，
+ * 而手机纵向铺满时实际只用到其中很窄的一条，换 800x450（约 68KB）
+ * 肉眼几乎无差，首屏能少下 ~80KB。
+ *
+ * 为什么用 <style> + 媒体查询、而不是挂载后用 JS 换地址：
+ * 不匹配的媒体查询里的背景图浏览器根本不会下载；而 JS 换图必然先把大图
+ * 下完再换，等于多下一次。
+ *
+ * 地址里没有 w= 参数（普通图片源）时返回 null，走原来的内联写法。
+ */
+function buildCoverStyle(cover) {
+  if (!cover || typeof cover !== 'string') {
+    return null
+  }
+  // 含尖括号的内容直接放弃，避免把内联样式表写坏
+  if (/[<>]/.test(cover)) {
+    return null
+  }
+  if (!/[?&]w=\d+/.test(cover)) {
+    return null
+  }
+  const narrow = cover
+    .replace(/([?&])w=\d+/, '$1w=800')
+    .replace(/([?&])h=\d+/, '$1h=450')
+  return {
+    desktop: `url("${cover}")`,
+    css:
+      `#header-cover{background-image:url("${cover}")}` +
+      `@media (max-width:${NARROW_COVER_MAX_WIDTH}px){#header-cover{background-image:url("${narrow}")}}`
+  }
+}
+
+/**
  * 顶部全屏大图
  * @returns
  */
@@ -40,6 +80,7 @@ const HeroInner = props => {
   const { siteInfo } = props
   const { locale } = useGlobal()
   const heroCover = siteInfo?.pageCover
+  const coverStyle = buildCoverStyle(heroCover)
   const scrollToWrapper = () => {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
     window.scrollTo({ top: wrapperTop - 2 * rem, behavior: 'smooth' })
@@ -89,56 +130,69 @@ const HeroInner = props => {
   }
 
   return (
-    <header
-      id='header'
-      style={{ ...heroStyle, zIndex: 1 }}
-      className='w-full h-screen relative bg-black'>
-      <div
-        style={heroInnerStyle}
-        className='text-white absolute bottom-0 flex flex-col h-full items-center justify-center w-full '>
-        {/* 站点标题 */}
-        <div className='font-bold text-4xl md:text-5xl shadow-text'>
-          {siteInfo?.title || siteConfig('TITLE')}
-        </div>
-        {/* 站点欢迎语 */}
-        <div className='mt-2 h-12 items-center text-center font-light shadow-text text-lg'>
-          <span id='typed' />
-        </div>
-
-        {/* 首页导航大按钮 */}
-        {siteConfig('HEXO_HOME_NAV_BUTTONS', null, CONFIG) && (
-          <NavButtonGroup {...props} />
-        )}
-
-        {/* 滚动按钮 */}
-        <div
-          onClick={scrollToWrapper}
-          className='z-10 cursor-pointer w-full text-center py-4 text-3xl absolute bottom-10 text-white [text-shadow:0_0_0.1em_black,0_0_0.2em_black]'>
-          <div className='opacity-70 animate-bounce text-xs'>
-            {siteConfig('HEXO_SHOW_START_READING', null, CONFIG) &&
-              locale.COMMON.START_READING}
-          </div>
-          <i className='opacity-70 animate-bounce fas fa-angle-down' />
-        </div>
-      </div>
-
+    <>
       {/*
-        封图用元素背景图绘制，不用 <img> + object-fit: cover：
-        Android WebView 里带 object-fit 的大图会单独成层，首帧可能被画成
-        缩小 + 错位（滚动后才自愈）。背景图走主图层绘制路径。
+        封面按视口取两档尺寸，规则放在 <style> 里由浏览器自己挑，
+        不匹配的那张不会下载。
       */}
-      <div
-        id='header-cover'
-        className='header-cover w-full h-screen'
-        style={{
-          backgroundImage: heroCover ? `url("${heroCover}")` : 'none',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          backgroundRepeat: 'no-repeat',
-          backgroundColor: '#000'
-        }}
-      />
-    </header>
+      {coverStyle && (
+        <style dangerouslySetInnerHTML={{ __html: coverStyle.css }} />
+      )}
+      <header
+        id='header'
+        style={{ ...heroStyle, zIndex: 1 }}
+        className='w-full h-screen relative bg-black'>
+        <div
+          style={heroInnerStyle}
+          className='text-white absolute bottom-0 flex flex-col h-full items-center justify-center w-full '>
+          {/* 站点标题 */}
+          <div className='font-bold text-4xl md:text-5xl shadow-text'>
+            {siteInfo?.title || siteConfig('TITLE')}
+          </div>
+          {/* 站点欢迎语 */}
+          <div className='mt-2 h-12 items-center text-center font-light shadow-text text-lg'>
+            <span id='typed' />
+          </div>
+
+          {/* 首页导航大按钮 */}
+          {siteConfig('HEXO_HOME_NAV_BUTTONS', null, CONFIG) && (
+            <NavButtonGroup {...props} />
+          )}
+
+          {/* 滚动按钮 */}
+          <div
+            onClick={scrollToWrapper}
+            className='z-10 cursor-pointer w-full text-center py-4 text-3xl absolute bottom-10 text-white [text-shadow:0_0_0.1em_black,0_0_0.2em_black]'>
+            <div className='opacity-70 animate-bounce text-xs'>
+              {siteConfig('HEXO_SHOW_START_READING', null, CONFIG) &&
+                locale.COMMON.START_READING}
+            </div>
+            <i className='opacity-70 animate-bounce fas fa-angle-down' />
+          </div>
+        </div>
+
+        {/*
+          封图用元素背景图绘制，不用 <img> + object-fit: cover：
+          Android WebView 里带 object-fit 的大图会单独成层，首帧可能被画成
+          缩小 + 错位（滚动后才自愈）。背景图走主图层绘制路径。
+        */}
+        <div
+          id='header-cover'
+          className='header-cover w-full h-screen'
+          style={{
+            backgroundImage: coverStyle
+              ? undefined
+              : heroCover
+                ? `url("${heroCover}")`
+                : 'none',
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            backgroundRepeat: 'no-repeat',
+            backgroundColor: '#000'
+          }}
+        />
+      </header>
+    </>
   )
 }
 
