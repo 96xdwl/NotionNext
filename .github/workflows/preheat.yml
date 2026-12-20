@@ -2,9 +2,11 @@ name: EdgeOne Cache Preheat
 
 on:
   schedule:
-    # 每 30 分钟一次（错开整点）：EdgeOne 的 s-maxage 是 3600s，
-    # 预热周期若也是 3600s 就没有余量，晚几分钟就有一批页面正好过期。
-    - cron: '17,47 * * * *'
+    # GitHub 的 schedule 触发不可靠：实测 2026-12-20 全天这条 cron 只落了 19:19 一次，
+    # 19:47 / 20:17 两次都没跑。而 EdgeOne 这边 s-maxage 是 3600s，
+    # 漏掉一次，全站就退化成回源（TTFB 2~4s，且回源响应不带压缩）。
+    # 所以把周期压到 15 分钟：用多给几次机会，换「至少落一次」。
+    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions:

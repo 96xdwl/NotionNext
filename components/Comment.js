@@ -55,10 +55,13 @@ const Comment = ({ frontMatter, className }) => {
   }, [frontMatter])
 
   /**
-   * Twikoo 预热：评论区还在屏幕外时先把连接建好、把云函数唤醒
+   * Twikoo 连接预热：只建连接，不发请求。
    * - preconnect 到 envId 与 CDN 两个域：省掉 DNS + TLS（约 0.3~0.6s）
-   * - idle 后发一次 GET：GET 是「简单请求」，不触发 CORS 预检，只用于唤醒函数实例
-   * 每个页面视图只做一次；任何一步失败都静默，不影响评论本身
+   * - 这里原本还会在 1.5s 后补一次 GET，想「唤醒云函数」。实测无效：
+   *   EdgeOne Makers 每个请求都是新实例，唤醒之后的下一个请求照样冷启，
+   *   而这一发自己就要约 4s（巴西→边缘，2026-12-20 实测 3,996ms），
+   *   等于每个 PV 白付一次 serverless 调用。唤醒逻辑已移除。
+   * 任何一步失败都静默，不影响评论本身。
    */
   useEffect(() => {
     if (!isBrowser || !isCommentProviderEnabled(COMMENT_TWIKOO_ENV_ID)) {
@@ -83,16 +86,7 @@ const Comment = ({ frontMatter, className }) => {
     addPreconnect(COMMENT_TWIKOO_ENV_ID, true)
     addPreconnect(siteConfig('COMMENT_TWIKOO_CDN_URL'), false)
 
-    const timer = window.setTimeout(() => {
-      fetch(COMMENT_TWIKOO_ENV_ID, {
-        method: 'GET',
-        mode: 'cors',
-        cache: 'no-store'
-      }).catch(() => {})
-    }, 1500)
-
     return () => {
-      window.clearTimeout(timer)
       links.forEach(link => link.remove())
     }
   }, [COMMENT_TWIKOO_ENV_ID])
