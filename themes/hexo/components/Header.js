@@ -31,6 +31,15 @@ const Header = props => {
   const showSearchButton = siteConfig('HEXO_MENU_SEARCH', false, CONFIG)
   const showRandomButton = siteConfig('HEXO_MENU_RANDOM', false, CONFIG)
 
+  /**
+   * 首页是否叠加了大图 hero：此时导航栏首帧就必须是“白字 + 淡黑底”。
+   * 之前初始类固定写 text-black，靠 useEffect 里的首次 topNavStyleHandler() 改，
+   * 但首帧 DOM 不一定就绪，结果导航栏在深色头图上停留在黑字，很难看。
+   * 首页情况在 SSR 阶段就能确定（路由 + banner 开关），直接写进初始类。
+   */
+  const homeHero =
+    router?.route === '/' && siteConfig('HEXO_HOME_BANNER_ENABLE', null, CONFIG)
+
   const toggleMenuOpen = () => {
     changeShow(!isOpen)
   }
@@ -44,7 +53,10 @@ const Header = props => {
     window.addEventListener('scroll', topNavStyleHandler, { passive: true })
     router.events.on('routeChangeComplete', topNavStyleHandler)
     topNavStyleHandler()
+    // 首帧 DOM 可能还没就绪，下一帧再对一次
+    const raf = requestAnimationFrame(() => topNavStyleHandler())
     return () => {
+      cancelAnimationFrame(raf)
       router.events.off('routeChangeComplete', topNavStyleHandler)
       window.removeEventListener('scroll', topNavStyleHandler)
     }
@@ -61,8 +73,6 @@ const Header = props => {
       // 导航栏和头图是否重叠
       const scrollInHeader =
         header && (scrollS < 10 || scrollS < header?.clientHeight - 50) // 透明导航条的条件
-
-      // const textWhite = header && scrollInHeader
 
       if (scrollInHeader) {
         nav && nav.classList.replace('bg-white', 'bg-black/20')
@@ -156,9 +166,9 @@ const Header = props => {
       {/* 导航栏 */}
       <div
         id='sticky-nav'
-        className={
-          'top-0 duration-300 transition-all shadow-none fixed bg-black/20 dark:bg-hexo-black-gray dark:text-gray-200 text-black w-full z-20 transform border-transparent dark:border-transparent [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]'
-        }>
+        className={`top-0 duration-300 transition-all shadow-none fixed ${
+          homeHero ? 'bg-black/20 text-white' : 'bg-none text-black'
+        } dark:bg-hexo-black-gray dark:text-gray-200 w-full z-20 transform border-transparent dark:border-transparent [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]`}>
         <div className='w-full flex justify-between items-center px-4 py-2'>
           <div className='flex'>
             <Logo {...props} />
