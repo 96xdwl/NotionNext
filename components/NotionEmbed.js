@@ -131,6 +131,23 @@ const getConfiguredHeight = (block, isHtmlArtifact) => {
   return isHtmlArtifact ? 640 : 480
 }
 
+// 视频类第三方播放器（B 站/YouTube/Vimeo 等）在 Notion 里的 block_height
+// 恒为 320，与正文宽度解耦：桌面端 818x320（2.56:1）会把画面压扁，手机端
+// 反而正常。这类 embed 改为按容器宽度自适应 16:9，其余 embed 仍用 block_height。
+const VIDEO_EMBED_RATIO = '16 / 9'
+const VIDEO_EMBED_HOST_PATTERN =
+  /(^|\.)(bilibili\.com|youtube\.com|youtube-nocookie\.com|youtu\.be|vimeo\.com|dailymotion\.com|v\.qq\.com|youku\.com|ixigua\.com|douyin\.com)$/
+
+const isVideoEmbedSource = source => {
+  if (typeof source !== 'string') return false
+  try {
+    const hostname = new URL(source, 'https://localhost').hostname.toLowerCase()
+    return VIDEO_EMBED_HOST_PATTERN.test(hostname)
+  } catch {
+    return false
+  }
+}
+
 const NotionEmbed = ({ block }) => {
   const { recordMap } = useNotionContext()
   const iframeRef = useRef(null)
@@ -202,10 +219,21 @@ const NotionEmbed = ({ block }) => {
   const resizableSrcDoc = isHtmlArtifact
     ? withHtmlArtifactResizeBridge(srcDoc)
     : undefined
+  const useVideoAspectRatio = !isHtmlArtifact && isVideoEmbedSource(source)
+  const frameStyle = useVideoAspectRatio
+    ? {
+        aspectRatio: VIDEO_EMBED_RATIO,
+        height: 'auto',
+        position: 'relative',
+        borderRadius: '12px',
+        overflow: 'hidden',
+        backgroundColor: '#000'
+      }
+    : { height, position: 'relative' }
 
   return (
     <figure className='notion-asset-wrapper notion-asset-wrapper-embed'>
-      <div style={{ height, position: 'relative' }}>
+      <div style={frameStyle}>
         <iframe
           ref={iframeRef}
           className='notion-asset-object-fit'
