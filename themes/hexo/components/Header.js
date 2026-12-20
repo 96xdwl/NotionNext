@@ -32,9 +32,7 @@ const Header = props => {
   const showRandomButton = siteConfig('HEXO_MENU_RANDOM', false, CONFIG)
 
   /**
-   * 首页是否叠加了大图 hero：此时导航栏首帧就必须是“白字 + 淡黑底”。
-   * 之前初始类固定写 text-black，靠 useEffect 里的首次 topNavStyleHandler() 改，
-   * 但首帧 DOM 不一定就绪，结果导航栏在深色头图上停留在黑字，很难看。
+   * 首页叠加了大图 hero：首帧就是全透明 + 白字，不靠 effect 补。
    */
   const homeHero =
     router?.route === '/' && siteConfig('HEXO_HOME_BANNER_ENABLE', null, CONFIG)
@@ -67,27 +65,28 @@ const Header = props => {
     throttle(() => {
       const scrollS = window.scrollY
       const nav = document.querySelector('#sticky-nav')
-      // 首页和文章页会有头图
       const header = document.querySelector('#header')
-      // 导航栏和头图是否重叠
-      const scrollInHeader =
-        header && (scrollS < 10 || scrollS < header?.clientHeight - 50) // 透明导航条的条件
 
-      if (scrollInHeader) {
-        nav && nav.classList.replace('bg-white', 'bg-black/20')
+      const headerTop = header ? header.getBoundingClientRect().top : 0
+      // 只在“头图真的铺到了顶部、而且已经滚回头图范围”时，才用白字
+      const overImage =
+        header &&
+        headerTop <= 4 &&
+        (scrollS < 10 || scrollS < header.clientHeight - 50)
+
+      if (overImage) {
+        // 透明导航：不画底色，文字转白，靠阴影链住亮图
+        nav && nav.classList.replace('bg-white', 'bg-none')
         nav && nav.classList.replace('border', 'border-transparent')
         nav && nav.classList.replace('drop-shadow-md', 'shadow-none')
         nav && nav.classList.replace('dark:bg-hexo-black-gray', 'transparent')
+        nav && nav.classList.replace('text-black', 'text-white')
       } else {
-        nav && nav.classList.replace('bg-black/20', 'bg-white')
+        // 离开头图（或头图没顶到页边）：白底黑字，保证可读
+        nav && nav.classList.replace('bg-none', 'bg-white')
         nav && nav.classList.replace('border-transparent', 'border')
         nav && nav.classList.replace('shadow-none', 'drop-shadow-md')
         nav && nav.classList.replace('transparent', 'dark:bg-hexo-black-gray')
-      }
-
-      if (scrollInHeader) {
-        nav && nav.classList.replace('text-black', 'text-white')
-      } else {
         nav && nav.classList.replace('text-white', 'text-black')
       }
 
@@ -152,14 +151,10 @@ const Header = props => {
   )
 
   /**
-   * 关于 iOS 上首页顶部那条白带：
-   * 1) WebKit 319479：贴顶且全宽的 fixed 导航一旦带 backdrop-filter，Safari 就
-   *    放弃用它给状态栏取色，回退到 html/body 白色 —— 已经把 backdrop-filter 删掉。
-   * 2) 另一条隐患：外层 #top-nav 只有 criticalCss 给的 position:fixed，个别
-   *    WKWebView（如 App 内置浏览器）里它的 fixed 会被丢弃，于是一下占出 44pt
-   *    文档流，把 hero 整体推到导航栏下方，导航那一截就露出 body 的浅色底。
-   *    这里直接用内联 style 把它钉成 fixed + 零高度，不参与文档流。
-   * 3) 透明态给它一层淡黑（bg-black/20），让顶栏取色有依据，而不是透明回退白色。
+   * 顶部导航：全透明，不画底色。
+   * - 压在深色头图上：白字 + 轻阴影
+   * - 离开头图：自动转黑字，并在滚动后成白底横条
+   * 头图位置用 getBoundingClientRect().top 判断，头图没铺到页边时不会误出白字。
    */
   return (
     <div
@@ -184,8 +179,8 @@ const Header = props => {
           width: '100%',
           zIndex: 20
         }}
-        className={`top-0 duration-300 transition-all shadow-none ${
-          homeHero ? 'bg-black/20 text-white' : 'bg-none text-black'
+        className={`top-0 duration-300 transition-all shadow-none bg-none ${
+          homeHero ? 'text-white' : 'text-black'
         } dark:bg-hexo-black-gray dark:text-gray-200 w-full transform border-transparent dark:border-transparent [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]`}>
         <div className='w-full flex justify-between items-center px-4 py-2'>
           <div className='flex'>
