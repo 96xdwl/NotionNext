@@ -1,0 +1,46 @@
+name: EdgeOne Cache Preheat
+
+on:
+  schedule:
+    # 每小时一次，避开整点拥堵
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preheat
+  cancel-in-progress: true
+
+jobs:
+  preheat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 拓 sitemap 并预热边缘缓存
+        run: |
+          set -uo pipefail
+          SITE="https://blog.i5dy.com"
+
+          curl -fsS --max-time 30 "$SITE/sitemap.xml?t=$(date +%s)" -o /tmp/sitemap.xml \
+            || { echo "sitemap 拓取失败"; exit 1; }
+
+          mapfile -t URLS < <(
+            grep -o '<loc>[^<]*</loc>' /tmp/sitemap.xml \
+              | sed -e 's|<loc>||' -e 's|</loc>||' \
+              | sort -u
+          )
+
+          echo "sitemap 唯一 URL: ${#URLS[@]}"
+
+          ALL=("$SITE/" "${URLS[@]}")
+
+          for round in 1 2; do
+            echo "==== 第 $round 轮 ===="
+            printf '%s\n' "${ALL[@]}" | xargs -P 8 -I{} \
+              sh -c 'curl -sS -o /dev/null --max-time 30 -w "%{http_code} %{time_total}s %{url_effective}\n" "$1" || echo "FAIL $1"' _ {}
+            sleep 5
+          done
+
+          echo "预热完成"
