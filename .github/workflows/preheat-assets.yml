@@ -1,10 +1,15 @@
 name: Preheat Static Assets
 
 # 发版后的静态资源冷启动：新 build 会把 /_next/static/* 的 URL 全部换新，
-# 边缘一份都没有，第一批访客要为十几个 js/css 逐个等回源。2026-12-20 实测
-# 每份 1.1~1.7s，首页 FCP 从热缓存的 460ms 掉到 4,364ms。
-# 页面本身的预热在 deploy-preheat.yml，这里补上它引用的脚本/样式。
-# 单独成一个 workflow：这里即使失败，也不影响原有的页面预热链路。
+# 边缘一份都没有，第一批访客要为几十个 js/css/字体逐个等回源。2026-12-20 实测
+# 每份 1.1~1.8s，首页 FCP 从热缓存的 460ms 掉到 4,364ms。
+#
+# 只用正则抓 HTML 的 src/href 是不够的：webpack 运行时分包（chunks/45128 这类）、
+# CSS 里 url() 引的字体、以及 /css/custom.css、/js/custom.js 都是 hydration 之后
+# 才发的请求，实测漏网的仍要 1.1~2.8s。所以这里跑一次真实无头浏览器，把 Network
+# 里所有同源 js/css/字体请求记下来，再按地域节点逐个灌。
+#
+# 单独成一个 workflow：这里即使失败，也不影响 deploy-preheat.yml 的页面预热。
 
 on:
   push:
@@ -85,17 +90,94 @@ jobs:
           echo "预热目标节点："
           cat /tmp/ips.txt || true
 
-      - name: 两轮：抓页面引用的 js/css 并灌进各节点
+      - name: 准备抓取脚本
+        run: |
+          set -uo pipefail
+          # 只装 puppeteer-core，用 runner 自带的 Chrome，不下 150MB 浏览器
+          npm install --no-save --no-audit --no-fund --prefix /tmp/pw puppeteer-core@23 >/dev/null 2>&1 || true
+          cat > /tmp/grab.js <<'NODEEOF'
+          const fs = require('fs')
+          const puppeteer = require('puppeteer-core')
+
+          const SITE = process.env.SITE
+          const HOST = process.env.HOST
+          const HOST_RE = new RegExp('^https://' + HOST.replace(/\./g, '\\.') + '/')
+          const PATH_RE = /\/(_next\/static|css|js|vendor)\//
+          const EXT_RE = /\.(js|css|woff2?|ttf)$/
+          const wait = ms => new Promise(r => setTimeout(r, ms))
+
+          const candidates = [
+            process.env.CHROME_PATH,
+            '/usr/bin/google-chrome',
+            '/usr/bin/google-chrome-stable',
+            '/opt/google/chrome/chrome',
+            '/usr/bin/chromium',
+            '/usr/bin/chromium-browser'
+          ].filter(Boolean)
+          const executablePath = candidates.find(p => fs.existsSync(p))
+
+          const sample = process.argv[2]
+          const pages = [SITE + '/', sample].filter(Boolean)
+
+          ;(async () => {
+            if (!executablePath) {
+              console.error('# 没有可用的 Chrome')
+              process.exit(2)
+            }
+            const found = new Set()
+            const browser = await puppeteer.launch({
+              executablePath,
+              headless: true,
+              args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--window-size=1440,900']
+            })
+            for (const url of pages) {
+              const page = await browser.newPage()
+              await page.setViewport({ width: 1440, height: 900 })
+              page.on('requestfinished', req => {
+                const u = req.url().split('?')[0]
+                if (!HOST_RE.test(u)) return
+                if (!PATH_RE.test(u) || !EXT_RE.test(u)) return
+                found.add(u)
+              })
+              try {
+                await page.goto(url, { waitUntil: 'networkidle2', timeout: 60000 })
+                for (let i = 0; i < 4; i++) {
+                  await page.evaluate(() => window.scrollBy(0, window.innerHeight))
+                  await wait(700)
+                }
+                await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+                await wait(2500)
+              } catch (e) {
+                console.error('# 页面失败 ' + url + ' : ' + e.message)
+              }
+              await page.close()
+            }
+            await browser.close()
+            fs.writeFileSync('/tmp/assets.txt', [...found].sort().join('\n') + '\n')
+            console.log('# 抓到 ' + found.size + ' 个资源')
+          })().catch(e => {
+            console.error('# 抓取失败: ' + e.message)
+            process.exit(3)
+          })
+          NODEEOF
+          echo "脚本就绪：$(wc -l < /tmp/grab.js) 行；Chrome：$(command -v google-chrome || command -v chromium || echo 未预装)"
+
+      - name: 两轮：抓全量依赖并灌进各节点
         run: |
           set -uo pipefail
 
-          # 必须解压才能抓 src/href；br 解不开就退回 gzip 再取一次
-          grab() {
-            if curl -fsS --max-time 40 -H "Accept-Encoding: $AE" --compressed "$1" -o /tmp/page.html 2>/dev/null && [ -s /tmp/page.html ]; then
-              cat /tmp/page.html
+          # 浏览器起不来时至少把首屏 HTML 里直接引用的资源暖上
+          fallback_regex() {
+            if curl -fsS --max-time 40 -H "Accept-Encoding: $AE" --compressed "$SITE/" -o /tmp/page.html 2>/dev/null && [ -s /tmp/page.html ]; then
+              :
             else
-              curl -fsS --max-time 40 -H 'Accept-Encoding: gzip' --compressed "$1" 2>/dev/null || true
+              curl -fsS --max-time 40 -H 'Accept-Encoding: gzip' --compressed "$SITE/" -o /tmp/page.html 2>/dev/null || true
             fi
+            grep -oE '(src|href)="[^"]+\.(js|css)"' /tmp/page.html \
+              | sed -E 's/^(src|href)="//; s/"$//' \
+              | grep -E '^/' \
+              | sed -E "s|^|$SITE|" \
+              | sort -u > /tmp/assets.txt || true
           }
 
           for pass in 1 2; do
@@ -106,15 +188,17 @@ jobs:
             [ -n "$SAMPLE" ] || SAMPLE="$SITE/"
             echo "取样页面：$SITE/ 和 $SAMPLE"
 
-            { grab "$SITE/"; grab "$SAMPLE"; } \
-              | grep -oE '(src|href)="[^"]+\.(js|css)"' \
-              | sed -E 's/^(src|href)="//; s/"$//' \
-              | grep -E '^/' \
-              | sed -E "s|^|$SITE|" \
-              | sort -u > /tmp/assets.txt || true
+            : > /tmp/assets.txt
+            NODE_PATH=/tmp/pw/node_modules node /tmp/grab.js "$SAMPLE" || true
 
-            echo "静态资源 $(wc -l < /tmp/assets.txt) 个"
-            head -20 /tmp/assets.txt
+            COUNT=$(wc -l < /tmp/assets.txt 2>/dev/null || echo 0)
+            if [ "$COUNT" -lt 5 ]; then
+              echo "---- 浏览器只抓到 $COUNT 个，退回正则抓首屏"
+              fallback_regex
+              COUNT=$(wc -l < /tmp/assets.txt 2>/dev/null || echo 0)
+            fi
+            echo "静态资源 $COUNT 个"
+            head -40 /tmp/assets.txt
 
             echo "---- 默认节点"
             xargs -P 10 -I{} sh -c 'curl -sS -o /dev/null --max-time 30 -H "Accept-Encoding: $AE" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $1"' _ {} < /tmp/assets.txt
@@ -135,7 +219,7 @@ jobs:
         run: |
           set -uo pipefail
           if [ -s /tmp/assets.txt ]; then
-            head -1 /tmp/assets.txt | xargs -I{} curl -sS -o /dev/null -D - --max-time 40 -H "Accept-Encoding: $AE" {} \
+            head -3 /tmp/assets.txt | xargs -I{} curl -sS -o /dev/null -D - --max-time 40 -H "Accept-Encoding: $AE" {} \
               | tr -d '\r' \
               | grep -i -E '^(HTTP/|eo-cache-status|content-encoding|content-length|cache-control)' || true
           else
