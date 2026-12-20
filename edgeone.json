@@ -3,27 +3,27 @@
   "caches": [
     {
       "source": "/",
-      "cacheTtl": 21600
+      "cacheTtl": 7200
     },
     {
       "source": "/archive",
-      "cacheTtl": 21600
+      "cacheTtl": 7200
     },
     {
       "source": "/category/*",
-      "cacheTtl": 21600
+      "cacheTtl": 7200
     },
     {
       "source": "/tag/*",
-      "cacheTtl": 21600
+      "cacheTtl": 7200
     },
     {
       "source": "/page/*",
-      "cacheTtl": 21600
+      "cacheTtl": 7200
     },
     {
       "source": "/*.html",
-      "cacheTtl": 21600
+      "cacheTtl": 7200
     }
   ],
   "rewrites": [
