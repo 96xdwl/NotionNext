@@ -18,6 +18,10 @@ jobs:
   preheat:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # 必须和真实浏览器一致（Chrome/Edge: gzip, deflate, br, zstd）。
+      # 边缘按编码变体分库存，用别的字符串暖到的是访客读不到的那一份。
+      AE: 'gzip, deflate, br, zstd'
     steps:
       - name: 拓 sitemap、收集分类/标签详情页
         run: |
@@ -66,11 +70,9 @@ jobs:
       - name: 两轮并发预热
         run: |
           set -uo pipefail
-          # 必须带 Accept-Encoding：否则预热请求会把“未压缩”的对象灌进边缘缓存，
-          # 之后访客拿到的就是 89KB 裸 HTML，而不是 24KB。
           for round in 1 2; do
             echo "==== 第 $round 轮 ===="
-            xargs -P 8 -I{} sh -c 'curl -sS -o /dev/null --max-time 30 -H "Accept-Encoding: br, gzip" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $1"' _ {} < /tmp/urls.txt
+            xargs -P 8 -I{} sh -c 'curl -sS -o /dev/null --max-time 40 -H "Accept-Encoding: $AE" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $1"' _ {} < /tmp/urls.txt
             sleep 5
           done
           echo "预热完成"
