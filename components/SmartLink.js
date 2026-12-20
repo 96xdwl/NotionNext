@@ -130,6 +130,21 @@ const SmartLink = ({ href, children, ...rest }) => {
  * 交给 hover / touch 时的 intent 预取。
  */
 const VIEWPORT_PREFETCH_BUDGET = 6
+
+/**
+ * 文章页只留 1 个视口预取。
+ * 正文页视口里的站内 .html 链接通常是「上一篇 / 下一篇 / 相关阅读」，
+ * 而每条 _next/data JSON 都把全文一起带上（实测 54KB、53KB），
+ * 两个一起预取就是 100KB+ 的 idle 流量，还要跟正文 1MB 的图片抢带宽。
+ * 留 1 个够覆盖最可能被点的那条，其余交给 hover / 触摸。
+ */
+const ARTICLE_PREFETCH_BUDGET = 1
+
+const getViewportBudget = path =>
+  /^\/article\//.test(path || '')
+    ? ARTICLE_PREFETCH_BUDGET
+    : VIEWPORT_PREFETCH_BUDGET
+
 let budgetLeft = VIEWPORT_PREFETCH_BUDGET
 let budgetPath = ''
 
@@ -212,7 +227,7 @@ const InternalLink = ({
     // 换页后重置预算
     if (budgetPath !== router.asPath) {
       budgetPath = router.asPath
-      budgetLeft = VIEWPORT_PREFETCH_BUDGET
+      budgetLeft = getViewportBudget(router.asPath)
     }
     if (idlePrefetch && idleBudgetPath !== router.asPath) {
       idleBudgetPath = router.asPath
