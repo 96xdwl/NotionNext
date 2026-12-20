@@ -154,6 +154,22 @@ export default function LazyImage({
     ? src
     : adjustImgSize(src, targetImageWidth)
 
+  // 回调存进 ref：调用方若传内联函数，handleImageLoaded 的引用每次都变，
+  // 会把下面那个 observe 的 effect 一起重跑（重复 observe → 重复探测 → 请求死循环）
+  const onLoadRef = useRef(onLoad)
+  useEffect(() => {
+    onLoadRef.current = onLoad
+  }, [onLoad])
+
+  // 失败只允许发生一次：记住探测过的地址 + 「这张图已彻底失败」，
+  // 之后任何 re-render / 重新 observe 都不再对同一张失败的图发第二个请求
+  const attemptedRef = useRef(new Set())
+  const failedRef = useRef(false)
+  useEffect(() => {
+    failedRef.current = false
+    attemptedRef.current.clear()
+  }, [src])
+
   const [currentSrc, setCurrentSrc] = useState(
     priority && src
       ? resolvedSrc
@@ -165,26 +181,28 @@ export default function LazyImage({
    * 图片加载完成（含首屏 priority 图）
    */
   const handleImageLoaded = useCallback(() => {
-    if (typeof onLoad === 'function') {
-      onLoad()
+    if (typeof onLoadRef.current === 'function') {
+      onLoadRef.current()
     }
     setImageLoaded(true)
     if (imageRef.current) {
       imageRef.current.classList.remove('lazy-image-placeholder')
     }
-  }, [onLoad])
+  }, [])
 
   const handleImageError = useCallback(() => {
-    if (imageRef.current) {
-      // 优先回退 fallbackSrc，再尝试 placeholderSrc，最后 defaultPlaceholderSrc
-      if (imageRef.current.src !== fallbackSrc && fallbackSrc) {
-        imageRef.current.src = fallbackSrc
-      } else if (imageRef.current.src !== placeholderSrc && placeholderSrc) {
-        imageRef.current.src = placeholderSrc
-      } else {
-        imageRef.current.src = defaultPlaceholderSrc
-      }
-      setImageLoaded(true)
+    // 关键：只处理第一次。之前是「失败 → 直接改 DOM 的 src → 任何一次重渲染
+    // 又把 props.src 写回去 → 再失败」，图片地址不通时会自激成每秒几百次请求。
+    if (failedRef.current) {
+      return
+    }
+    failedRef.current = true
+    const fallback = fallbackSrc || placeholderSrc || defaultPlaceholderSrc
+    // 走 state 而不是只改 DOM：保证 React 不会在下次渲染时把失败的地址写回 <img>
+    setCurrentSrc(fallback)
+    setImageLoaded(true)
+    if (imageRef.current && fallback) {
+      imageRef.current.src = fallback
       imageRef.current.classList.remove('lazy-image-placeholder')
     }
   }, [defaultPlaceholderSrc, fallbackSrc, placeholderSrc])
@@ -193,6 +211,11 @@ export default function LazyImage({
     // 首屏 priority 图由 <img> 自己加载（它就在 SSR HTML 里，预扫描就开始下了），
     // 这里不能再 new Image() 预热一次，否则 src / srcset 各拉一遍。
     if (priority) {
+      return
+    }
+
+    // 这张图已经彻底失败（地址不通），不要再 observe / 探测
+    if (failedRef.current) {
       return
     }
 
@@ -209,6 +232,10 @@ export default function LazyImage({
     if (!window.IntersectionObserver) {
       // 降级处理：直接加载图片
       const adjustedImageSrc = pickSrc(imageElement)
+      if (!adjustedImageSrc || attemptedRef.current.has(adjustedImageSrc)) {
+        return
+      }
+      attemptedRef.current.add(adjustedImageSrc)
       const img = new Image()
       img.src = adjustedImageSrc
       img.onload = () => {
@@ -224,6 +251,11 @@ export default function LazyImage({
         entries.forEach(entry => {
           if (entry.isIntersecting) {
             const adjustedImageSrc = pickSrc(entry.target)
+            if (!adjustedImageSrc || attemptedRef.current.has(adjustedImageSrc)) {
+              observer.unobserve(entry.target)
+              return
+            }
+            attemptedRef.current.add(adjustedImageSrc)
             // 预加载图片
             const img = new Image()
             // 设置图片解码优先级
