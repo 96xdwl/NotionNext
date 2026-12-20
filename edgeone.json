@@ -2,6 +2,10 @@
   "nodeVersion": "22.11.0",
   "rewrites": [
     {
+      "source": "/sitemap.xml",
+      "destination": "/sitemap-dyn.xml"
+    },
+    {
       "source": "/*.html",
       "destination": "/:splat"
     }
