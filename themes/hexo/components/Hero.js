@@ -10,8 +10,9 @@ import NavButtonGroup from './NavButtonGroup'
 let wrapperTop = 0
 
 /**
- * 首屏区块的关键几何用内联样式固定：
- * 即使外部 CSS 晚到，hero 也不会从“无样式高度”跳到 100vh，从而避免 CLS。
+ * 首屏区块的关键几何用内联样式固定：即使外部 CSS 晚到，hero 也不会跳，避免 CLS。
+ * 注意：这里不再用 overflow:hidden —— 它在部分手机 WebView 上会把 hero 提升成独立合成层，
+ * 首帧时该层被画错位置（整体下移并缩小），滚动才自愈。
  */
 const heroStyle = {
   position: 'relative',
@@ -19,7 +20,7 @@ const heroStyle = {
   height: '100vh',
   minHeight: '100vh',
   backgroundColor: '#000',
-  overflow: 'hidden'
+  transform: 'translateZ(0)'
 }
 
 const heroInnerStyle = {
@@ -39,11 +40,9 @@ const heroInnerStyle = {
  * 顶部全屏大图
  * @returns
  */
-const Hero = props => {
+const HeroInner = props => {
   const { siteInfo } = props
   const { locale } = useGlobal()
-  // pageCover 已在 pages/_app.js 里按“每天一张”统一改写（见 lib/utils/dailyCover.js），
-  // pageCoverFallback 是原来的站点封面，图源挂了用它兜底。
   const heroCover = siteInfo?.pageCover
   const scrollToWrapper = () => {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
@@ -55,6 +54,7 @@ const Hero = props => {
     Number(siteConfig('GREETING_WORDS_TYPE_SPEED')) || 200
   const GREETING_WORDS_BACK_SPEED =
     Number(siteConfig('GREETING_WORDS_BACK_SPEED')) || 100
+
   useEffect(() => {
     let disposed = false
     let typedInstance
@@ -140,4 +140,4 @@ const Hero = props => {
   )
 }
 
-export default Hero
+export default HeroInner

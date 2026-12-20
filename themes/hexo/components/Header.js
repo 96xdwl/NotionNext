@@ -18,9 +18,23 @@ import TagGroups from './TagGroups'
 let windowTop = 0
 
 /**
- * 有的手机 WebView 首帧会把贴顶的 fixed 导航当成普通块参与布局，
- * 把头图整体挤下去几十像素，顶部露出一条页面白底；手指一滑重排后又自己归位。
- * 这里量头图实际位置，被挤下去就用负 marginTop 拉回去，归位后自动撒销。
+ * 部分手机 WebView 首帧把头图所在的合成层放错位置（画出来比实际位置低、还被缩了一点），
+ * DOM 量出来的几何却是对的，滚动一下重排又自愈。
+ * 这里在首帧后强制重建一次头图图层：先设显式 identity 变换，再把 display 刷一遍。
+ */
+const repaintHero = () => {
+  if (typeof window === 'undefined') return
+  const el = document.querySelector('#header')
+  if (!el) return
+  el.style.transform = 'translateZ(0)'
+  const prev = el.style.display
+  el.style.display = 'none'
+  void el.offsetHeight
+  el.style.display = prev || ''
+}
+
+/**
+ * 仍保留位置测量：万一真的是布局把 head 挤下去，用负 margin 拉回去
  */
 const pinHeroInPlace = () => {
   if (typeof window === 'undefined') return
@@ -39,7 +53,7 @@ const pinHeroInPlace = () => {
 }
 
 /**
- * 临时诊断：访问链接带 ?debug=1 时，左上角显示一段布局数据，方便手机截图定位问题
+ * 临时诊断：链接带 ?debug=1 时，左上角显示布局数据，方便手机截图定位问题
  */
 const mountDebugPanel = () => {
   if (typeof window === 'undefined') return () => {}
@@ -50,32 +64,30 @@ const mountDebugPanel = () => {
     'position:fixed;left:0;top:0;z-index:99999;background:#ffff00;color:#000;' +
     'font:12px/1.45 monospace;padding:4px 6px;white-space:pre;pointer-events:none;max-width:100%'
   document.body.appendChild(box)
+  const r = el => {
+    if (!el) return '-'
+    const b = el.getBoundingClientRect()
+    return b.top.toFixed(0) + '/' + b.height.toFixed(0)
+  }
   const tick = () => {
     const h = document.querySelector('#header')
+    const img = document.querySelector('#header-cover')
     const n = document.querySelector('#sticky-nav')
-    const tn = document.querySelector('#top-nav')
-    const th = document.querySelector('#theme-hexo')
-    const r = h ? h.getBoundingClientRect() : null
-    const kids = th
-      ? [...th.children]
-          .slice(0, 4)
-          .map(e => (e.id || e.tagName) + ':' + e.offsetHeight)
-          .join(' ')
-      : '-'
+    const vv = window.visualViewport
+    const cs = h ? getComputedStyle(h) : null
+    const ics = img ? getComputedStyle(img) : null
     box.textContent = [
       'build ' + ((window.__NEXT_DATA__ && window.__NEXT_DATA__.buildId) || '?'),
-      'headerTop ' + (r ? r.top.toFixed(0) : 'none') + ' h ' + (r ? r.height.toFixed(0) : 0),
-      'navPos ' + (n ? getComputedStyle(n).position : '-') + ' navTop ' + (n ? n.getBoundingClientRect().top.toFixed(0) : '-'),
-      'topNavPos ' + (tn ? getComputedStyle(tn).position : '-') + ' h ' + (tn ? tn.offsetHeight : '-'),
-      'themePT ' + (th ? getComputedStyle(th).paddingTop : '-') + ' bodyPT ' + getComputedStyle(document.body).paddingTop,
-      'flow ' + kids,
-      'scrollY ' + window.scrollY.toFixed(0),
+      'hdr(top/h) ' + r(h) + ' tf ' + (cs ? cs.transform : '-'),
+      'img(top/h) ' + r(img) + ' h ' + (ics ? ics.height : '-') + ' ' + (ics ? ics.objectFit : '-'),
+      'nav ' + r(n) + ' scrollY ' + window.scrollY.toFixed(0),
       'vp ' + window.innerWidth + 'x' + window.innerHeight + ' dpr ' + window.devicePixelRatio,
+      'vv h ' + (vv ? vv.height.toFixed(0) : '-') + ' off ' + (vv ? vv.offsetTop.toFixed(0) : '-') + ' sc ' + (vv ? vv.scale.toFixed(3) : '-'),
       'themeColor ' + ((document.querySelector('meta[name="theme-color"]') || {}).content || '-')
     ].join('\n')
   }
   tick()
-  const timer = window.setInterval(tick, 800)
+  const timer = window.setInterval(tick, 700)
   return () => {
     window.clearInterval(timer)
     box.remove()
@@ -120,18 +132,21 @@ const Header = props => {
     }
   }, [])
 
-  // 首帧前后多次测量头图位置，发现被挤下去就拉回来
+  // 首帧后多次：量位置 + 重建头图图层
   useEffect(() => {
     if (!homeHero) return
-    const timers = [0, 60, 160, 320, 700, 1400, 2500].map(ms =>
-      window.setTimeout(pinHeroInPlace, ms)
+    const timers = [0, 80, 260, 700, 1400].map(ms =>
+      window.setTimeout(() => {
+        pinHeroInPlace()
+        repaintHero()
+      }, ms)
     )
     window.addEventListener('load', pinHeroInPlace)
-    window.addEventListener('resize', pinHeroInPlace)
+    window.addEventListener('resize', repaintHero)
     return () => {
       timers.forEach(id => window.clearTimeout(id))
       window.removeEventListener('load', pinHeroInPlace)
-      window.removeEventListener('resize', pinHeroInPlace)
+      window.removeEventListener('resize', repaintHero)
     }
   }, [homeHero])
 
