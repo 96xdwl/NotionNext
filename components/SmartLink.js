@@ -133,6 +133,14 @@ const VIEWPORT_PREFETCH_BUDGET = 6
 let budgetLeft = VIEWPORT_PREFETCH_BUDGET
 let budgetPath = ''
 
+/**
+ * 首页那几个“大按钮”（分类入口）走独立预算：
+ * 它们就 3 个、又必然会被点，点击时若才开始取数据，手机上是好几秒的白等。
+ */
+const IDLE_PREFETCH_BUDGET = 3
+let idleBudgetLeft = IDLE_PREFETCH_BUDGET
+let idleBudgetPath = ''
+
 // 导航栏 / 侧栏的链接不参与视口预取：它们的 JSON 又大又基本不会被点
 // （实测 archive 27KB、about 45KB、links 48KB），还会把预算吃光，
 // 真正要点的文章卡片反而轮不到。
@@ -166,6 +174,8 @@ const InternalLink = ({
 }) => {
   const router = useRouter()
   const anchorRef = useRef(null)
+  // prefetch='idle'：不等 hover/触摸，进视口后空闲时就预取
+  const idlePrefetch = prefetch === 'idle'
 
   const canPrefetch = () => {
     if (!href) return false
@@ -194,15 +204,19 @@ const InternalLink = ({
     if (!canPrefetch()) return
     const hrefPath =
       typeof href === 'string' ? href : (href && href.pathname) || ''
-    if (!VIEWPORT_PREFETCH_HREF.test(hrefPath)) return
+    if (!idlePrefetch && !VIEWPORT_PREFETCH_HREF.test(hrefPath)) return
     const el = anchorRef.current
     if (!el || typeof IntersectionObserver === 'undefined') return
-    if (el.closest(SKIP_PREFETCH_AREA)) return
+    if (!idlePrefetch && el.closest(SKIP_PREFETCH_AREA)) return
 
     // 换页后重置预算
     if (budgetPath !== router.asPath) {
       budgetPath = router.asPath
       budgetLeft = VIEWPORT_PREFETCH_BUDGET
+    }
+    if (idlePrefetch && idleBudgetPath !== router.asPath) {
+      idleBudgetPath = router.asPath
+      idleBudgetLeft = IDLE_PREFETCH_BUDGET
     }
 
     let done = false
@@ -212,8 +226,13 @@ const InternalLink = ({
           if (done || !entry.isIntersecting) return
           done = true
           observer.disconnect()
-          if (budgetLeft <= 0) return
-          budgetLeft -= 1
+          if (idlePrefetch) {
+            if (idleBudgetLeft <= 0) return
+            idleBudgetLeft -= 1
+          } else {
+            if (budgetLeft <= 0) return
+            budgetLeft -= 1
+          }
           const run = () => prefetchOnce()
           if (typeof window !== 'undefined' && window.requestIdleCallback) {
             window.requestIdleCallback(run, { timeout: 2000 })
@@ -233,7 +252,7 @@ const InternalLink = ({
     <Link
       ref={anchorRef}
       href={href}
-      prefetch={prefetch ?? false}
+      prefetch={prefetch === true}
       onMouseEnter={e => {
         intentPrefetch()
         onMouseEnter?.(e)

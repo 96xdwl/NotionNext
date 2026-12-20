@@ -112,6 +112,40 @@ const Header = props => {
   const toggleMenuOpen = () => {
     changeShow(!isOpen)
   }
+  // 路由切换期间顶部细进度条：数据要现拉，先给个反馈
+  const [routeLoading, setRouteLoading] = useState(false)
+
+  useEffect(() => {
+    const start = () => setRouteLoading(true)
+    const done = () => setRouteLoading(false)
+    router.events.on('routeChangeStart', start)
+    router.events.on('routeChangeComplete', done)
+    router.events.on('routeChangeError', done)
+    return () => {
+      router.events.off('routeChangeStart', start)
+      router.events.off('routeChangeComplete', done)
+      router.events.off('routeChangeError', done)
+    }
+  }, [])
+
+  // 顶部只有站名，看完不知道自己在哪个分类里
+  const currentLabel = (() => {
+    const path = router.pathname || ''
+    const q = router.query || {}
+    if (path === '/category/[category]') {
+      return q.category ? `${locale.COMMON.CATEGORY} · ${q.category}` : ''
+    }
+    if (path === '/tag/[tag]') {
+      return q.tag ? `${locale.COMMON.TAGS} · ${q.tag}` : ''
+    }
+    if (path === '/archive') {
+      return (locale.MENU && locale.MENU.ARCHIVE) || '归档'
+    }
+    if (path === '/search' || q.s) {
+      return locale.COMMON.SEARCH || '搜索'
+    }
+    return ''
+  })()
 
   const toggleSideBarClose = () => {
     changeShow(false)
@@ -264,9 +298,20 @@ const Header = props => {
         className={`top-0 duration-300 transition-all shadow-none bg-none ${
           homeHero ? 'text-white' : 'text-black'
         } dark:bg-hexo-black-gray dark:text-gray-200 w-full transform border-transparent dark:border-transparent [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]`}>
+        <div
+          aria-hidden='true'
+          className={`pointer-events-none absolute left-0 top-0 h-[2px] bg-indigo-500 ${
+            routeLoading ? 'w-4/5 opacity-100' : 'w-0 opacity-0'
+          } transition-all duration-500 ease-out`}
+        />
         <div className='w-full flex justify-between items-center px-4 py-2'>
-          <div className='flex'>
+          <div className='flex min-w-0'>
             <Logo {...props} />
+            {currentLabel && (
+              <span className='ml-2 self-center truncate text-xs font-light opacity-70 max-w-[42vw]'>
+                {currentLabel}
+              </span>
+            )}
           </div>
 
           <div className='mr-1 flex justify-end items-center '>
