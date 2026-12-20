@@ -68,6 +68,10 @@ const LayoutBase = props => {
     <Hero {...props} />
   ) : null
 
+  // 有头图时内容顶到 0；没有头图的页面（分类/标签/归档/搜索）必须让出固定导航的高度，
+  // 否则页面顶部那行标题会被导航条压住一半。
+  const hasHero = Boolean(headerSlot)
+
   const drawerRight = useRef(null)
   const tocRef = isBrowser ? document.getElementById('article-wrapper') : null
 
@@ -103,7 +107,7 @@ const LayoutBase = props => {
 
         <main
           id='wrapper'
-          className={`${siteConfig('HEXO_HOME_BANNER_ENABLE', null, CONFIG) ? 'pt-0' : 'pt-16'} bg-hexo-background-gray dark:bg-black w-full md:px-8 lg:px-24 min-h-screen relative`}>
+          className={`${hasHero ? 'pt-0' : 'pt-16'} bg-hexo-background-gray dark:bg-black w-full md:px-8 lg:px-24 min-h-screen relative`}>
           <div
             id='container-inner'
             className={
