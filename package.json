@@ -132,7 +132,7 @@
     "marked": "^18.0.13",
     "marked-highlight": "^2.2.4",
     "next-sitemap": "^1.9.12",
-    "postcss": "^8.5.6",
+    "postcss": "^8.5.29",
     "prettier": "^3.9.10",
     "sharp": "^0.35.5",
     "tailwindcss": "^3.4.19",
