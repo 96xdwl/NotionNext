@@ -35,7 +35,6 @@ const Header = props => {
    * 首页是否叠加了大图 hero：此时导航栏首帧就必须是“白字 + 淡黑底”。
    * 之前初始类固定写 text-black，靠 useEffect 里的首次 topNavStyleHandler() 改，
    * 但首帧 DOM 不一定就绪，结果导航栏在深色头图上停留在黑字，很难看。
-   * 首页情况在 SSR 阶段就能确定（路由 + banner 开关），直接写进初始类。
    */
   const homeHero =
     router?.route === '/' && siteConfig('HEXO_HOME_BANNER_ENABLE', null, CONFIG)
@@ -153,22 +152,41 @@ const Header = props => {
   )
 
   /**
-   * iOS Safari 26 的已知问题（WebKit bug 319479）：贴屏幕顶部、全宽的 fixed
-   * 导航栏一旦带 backdrop-filter，Safari 就放弃用它给状态栏取色，直接回退到
-   * html/body 的白色背景，首页深色 hero 上方就糊出一条白带（桌面 Chrome 正常）。
-   * 处理：①不再用 backdrop-filter；②透明态给它一层极淡的黑色（bg-black/20），
-   * 让 Safari 有实际颜色可采样，而不是透明元素回退到白色；③白字加轻量阴影。
+   * 关于 iOS 上首页顶部那条白带：
+   * 1) WebKit 319479：贴顶且全宽的 fixed 导航一旦带 backdrop-filter，Safari 就
+   *    放弃用它给状态栏取色，回退到 html/body 白色 —— 已经把 backdrop-filter 删掉。
+   * 2) 另一条隐患：外层 #top-nav 只有 criticalCss 给的 position:fixed，个别
+   *    WKWebView（如 App 内置浏览器）里它的 fixed 会被丢弃，于是一下占出 44pt
+   *    文档流，把 hero 整体推到导航栏下方，导航那一截就露出 body 的浅色底。
+   *    这里直接用内联 style 把它钉成 fixed + 零高度，不参与文档流。
+   * 3) 透明态给它一层淡黑（bg-black/20），让顶栏取色有依据，而不是透明回退白色。
    */
   return (
-    <div id='top-nav' className='z-40'>
+    <div
+      id='top-nav'
+      className='z-40'
+      style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        width: '100%',
+        height: 0,
+        zIndex: 40
+      }}>
       <SearchDrawer cRef={searchDrawer} slot={searchDrawerSlot} />
 
       {/* 导航栏 */}
       <div
         id='sticky-nav'
-        className={`top-0 duration-300 transition-all shadow-none fixed ${
+        style={{
+          position: 'fixed',
+          left: 0,
+          width: '100%',
+          zIndex: 20
+        }}
+        className={`top-0 duration-300 transition-all shadow-none ${
           homeHero ? 'bg-black/20 text-white' : 'bg-none text-black'
-        } dark:bg-hexo-black-gray dark:text-gray-200 w-full z-20 transform border-transparent dark:border-transparent [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]`}>
+        } dark:bg-hexo-black-gray dark:text-gray-200 w-full transform border-transparent dark:border-transparent [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]`}>
         <div className='w-full flex justify-between items-center px-4 py-2'>
           <div className='flex'>
             <Logo {...props} />
