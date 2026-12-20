@@ -41,6 +41,7 @@ const AlgoliaSearchModal = dynamic(
 
 // 主题全局状态
 const ThemeGlobalHexo = createContext()
+
 export const useHexoGlobal = () => useContext(ThemeGlobalHexo)
 
 /**
@@ -100,16 +101,17 @@ const LayoutBase = props => {
         className={`${siteConfig('FONT_STYLE')} dark:bg-black scroll-smooth`}>
         <Style />
 
-        {/* 顶部导航 */}
-        <Header {...props} />
-
         {/*
-          顶部嵌入
-          说明：原先这里用 @headlessui/react 的 Transition 做入场动画，
-          首帧带 opacity-0 / translate，hydration 时会造成整页重排（CLS≈1），
-          因此改为直接渲染。
+          顶部嵌入（首页 Hero / 文章头图）放在最前面：
+          部分手机 WebView 首次绘制时会把贴顶的 fixed 导航当成普通块参与布局，
+          导航一旦排在头图前面就会把头图挤下去、顶出一条页面白底。
+          把导航移到头图之后（导航本身 fixed + 高 z-index，视觉位置不变），
+          就不再有任何东西能挡在头图上面。
         */}
         {headerSlot}
+
+        {/* 顶部导航 */}
+        <Header {...props} />
 
         {/* 主区块 */}
         <main
@@ -333,7 +335,7 @@ const Layout404 = props => {
         const article = document.querySelector('#article-wrapper #notion-article')
         if (!article) {
           router.push('/').then(() => {
-            // console.log('找不到页面', router.asPath)
+            // console.log('路由变化，需要刷新页面')
           })
         }
       }
@@ -405,7 +407,7 @@ const LayoutTagIndex = props => {
     <div className='mt-8'>
       <Card className='w-full'>
         <div className='dark:text-gray-200 mb-5 ml-4'>
-          <i className='mr-4 fas fa-tag' /> {locale.COMMON.TAGS}:
+          <i className='mr-2 fas fa-tag' /> {locale.COMMON.TAGS}:
         </div>
         <div id='tags-list' className='duration-200 flex flex-wrap ml-8'>
           {tagOptions.map(tag => (
