@@ -2,8 +2,9 @@ name: EdgeOne Cache Preheat
 
 on:
   schedule:
-    # 每小时一次，避开整点拥堵
-    - cron: '17 * * * *'
+    # 每 30 分钟一次（错开整点）：EdgeOne 的 s-maxage 是 3600s，
+    # 预热周期若也是 3600s 就没有余量，晚几分钟就有一批页面正好过期。
+    - cron: '17,47 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -16,31 +17,60 @@ concurrency:
 jobs:
   preheat:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: 拓 sitemap 并预热边缘缓存
+      - name: 拓 sitemap、收集分类/标签详情页
         run: |
           set -uo pipefail
           SITE="https://blog.i5dy.com"
+          : > /tmp/urls.txt
+          echo "$SITE/" >> /tmp/urls.txt
 
-          curl -fsS --max-time 30 "$SITE/sitemap.xml?t=$(date +%s)" -o /tmp/sitemap.xml \
-            || { echo "sitemap 拓取失败"; exit 1; }
-
-          mapfile -t URLS < <(
+          if curl -fsS --max-time 30 "$SITE/sitemap.xml?t=$(date +%s)" -o /tmp/sitemap.xml; then
             grep -o '<loc>[^<]*</loc>' /tmp/sitemap.xml \
-              | sed -e 's|<loc>||' -e 's|</loc>||' \
-              | sort -u
-          )
+              | sed -e 's|<loc>||' -e 's|</loc>||' >> /tmp/urls.txt
+          else
+            echo "sitemap 拓取失败（继续预热其余 URL）"
+          fi
 
-          echo "sitemap 唯一 URL: ${#URLS[@]}"
+          # /category/<名字> 与 /tag/<名字> 不在 sitemap 里，但首页三个大按钮直接落到它们，
+          # 所以从索引页的 __NEXT_DATA__ 里把名字取出来，一起预热。
+          python3 - >> /tmp/urls.txt <<'PYEOF'
+          import json, re, sys, urllib.request
+          base = 'https://blog.i5dy.com'
+          def names(path, key):
+              try:
+                  html = urllib.request.urlopen(base + path, timeout=30).read().decode('utf-8', 'ignore')
+                  m = re.search(r'__NEXT_DATA__" type="application/json">(.*?)</script>', html, re.S)
+                  if not m:
+                      return []
+                  d = json.loads(m.group(1))
+                  pp = d.get('props', {}).get('pageProps', {})
+                  return [o.get('name') for o in (pp.get(key) or []) if o.get('name')]
+              except Exception as e:
+                  print('# %s 解析失败: %s' % (path, e), file=sys.stderr)
+                  return []
+          for n in names('/category', 'categoryOptions'):
+              print('%s/category/%s' % (base, n))
+          for n in names('/tag', 'tagOptions'):
+              print('%s/tag/%s' % (base, n))
+          PYEOF
 
-          ALL=("$SITE/" "${URLS[@]}")
+          # sitemap 里的根域名和手工加的 $SITE/ 是同一个页面，去重
+          sort -u /tmp/urls.txt -o /tmp/urls.txt
+          grep -vx "$SITE" /tmp/urls.txt > /tmp/urls.dedup.txt || true
+          mv /tmp/urls.dedup.txt /tmp/urls.txt
+          echo "待预热 URL: $(wc -l < /tmp/urls.txt)"
+          cat /tmp/urls.txt
 
+      - name: 两轮并发预热
+        run: |
+          set -uo pipefail
+          # 必须带 Accept-Encoding：否则预热请求会把“未压缩”的对象灌进边缘缓存，
+          # 之后访客拿到的就是 89KB 裸 HTML，而不是 24KB。
           for round in 1 2; do
             echo "==== 第 $round 轮 ===="
-            printf '%s\n' "${ALL[@]}" | xargs -P 8 -I{} \
-              sh -c 'curl -sS -o /dev/null --max-time 30 -w "%{http_code} %{time_total}s %{url_effective}\n" "$1" || echo "FAIL $1"' _ {}
+            xargs -P 8 -I{} sh -c 'curl -sS -o /dev/null --max-time 30 -H "Accept-Encoding: br, gzip" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $1"' _ {} < /tmp/urls.txt
             sleep 5
           done
-
           echo "预热完成"
