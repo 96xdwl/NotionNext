@@ -20,7 +20,7 @@
     "dev": "next dev",
     "build": "cross-env BUILD_MODE=true next build",
     "start": "next start",
-    "post-build": "next-sitemap --config next-sitemap.config.js",
+    "post-build": "echo \"sitemap is generated dynamically by pages/sitemap.xml.js\"",
     "export": "cross-env BUILD_MODE=true EXPORT=true next build && next-sitemap --config next-sitemap.config.js && node scripts/matrix/prepare-site-export.mjs",
     "bundle-report": "cross-env ANALYZE=true next build",
     "build-all-in-dev": "cross-env VERCEL_ENV=production next build",
