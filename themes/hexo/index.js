@@ -39,17 +39,10 @@ const AlgoliaSearchModal = dynamic(
   { ssr: false }
 )
 
-// 主题全局状态
 const ThemeGlobalHexo = createContext()
 
 export const useHexoGlobal = () => useContext(ThemeGlobalHexo)
 
-/**
- * 基础布局 采用左右两侧布局，移动端使用顶部导航栏
- * @param props
- * @returns {JSX.Element}
- * @constructor
- */
 const LayoutBase = props => {
   const { post, children, slotTop, className } = props
   const { onLoading, fullWidth } = useGlobal()
@@ -64,17 +57,20 @@ const LayoutBase = props => {
   const showArticleSwitchPlaceholder =
     hexoArticleRouteLoading && isArticleSlugPage && onLoading
 
+  const isHomeHero =
+    !post &&
+    router.route === '/' &&
+    siteConfig('HEXO_HOME_BANNER_ENABLE', null, CONFIG)
+
   const headerSlot = post ? (
     <PostHero {...props} />
-  ) : router.route === '/' &&
-    siteConfig('HEXO_HOME_BANNER_ENABLE', null, CONFIG) ? (
+  ) : isHomeHero ? (
     <Hero {...props} />
   ) : null
 
   const drawerRight = useRef(null)
   const tocRef = isBrowser ? document.getElementById('article-wrapper') : null
 
-  // 悬浮按钮内容
   const floatSlot = (
     <>
       {post?.toc?.length > 1 && (
@@ -91,29 +87,20 @@ const LayoutBase = props => {
     </>
   )
 
-  // Algolia搜索框
   const searchModal = useRef(null)
 
   return (
     <ThemeGlobalHexo.Provider value={{ searchModal }}>
       <div
         id='theme-hexo'
-        className={`${siteConfig('FONT_STYLE')} dark:bg-black scroll-smooth`}>
+        className={`${siteConfig('FONT_STYLE')} dark:bg-black scroll-smooth`}
+        style={isHomeHero ? { backgroundColor: '#000' } : undefined}>
         <Style />
 
-        {/*
-          顶部嵌入（首页 Hero / 文章头图）放在最前面：
-          部分手机 WebView 首次绘制时会把贴顶的 fixed 导航当成普通块参与布局，
-          导航一旦排在头图前面就会把头图挤下去、顶出一条页面白底。
-          把导航移到头图之后（导航本身 fixed + 高 z-index，视觉位置不变），
-          就不再有任何东西能挡在头图上面。
-        */}
         {headerSlot}
 
-        {/* 顶部导航 */}
         <Header {...props} />
 
-        {/* 主区块 */}
         <main
           id='wrapper'
           className={`${siteConfig('HEXO_HOME_BANNER_ENABLE', null, CONFIG) ? 'pt-0' : 'pt-16'} bg-hexo-background-gray dark:bg-black w-full md:px-8 lg:px-24 min-h-screen relative`}>
@@ -131,7 +118,6 @@ const LayoutBase = props => {
                 <ArticleSwitchPlaceholder />
               ) : (
                 <>
-                  {/* 主区上部嵌入 */}
                   {slotTop}
 
                   {children}
@@ -139,7 +125,6 @@ const LayoutBase = props => {
               )}
             </div>
 
-            {/* 右侧栏 */}
             <SideRight {...props} />
           </div>
         </main>
@@ -148,34 +133,20 @@ const LayoutBase = props => {
           <TocDrawer post={post} cRef={drawerRight} targetRef={tocRef} />
         </div>
 
-        {/* 悬浮菜单 */}
         <RightFloatArea floatSlot={floatSlot} />
 
-        {/* 全文搜索 */}
         <AlgoliaSearchModal cRef={searchModal} {...props} />
 
-        {/* 页脚 */}
         <Footer title={siteConfig('TITLE')} />
       </div>
     </ThemeGlobalHexo.Provider>
   )
 }
 
-/**
- * 首页
- * 是一个博客列表，嵌入一个Hero大图
- * @param {*} props
- * @returns
- */
 const LayoutIndex = props => {
   return <LayoutPostList {...props} className='pt-8' />
 }
 
-/**
- * 博客列表
- * @param {*} props
- * @returns
- */
 const LayoutPostList = props => {
   return (
     <div className='pt-8'>
@@ -189,11 +160,6 @@ const LayoutPostList = props => {
   )
 }
 
-/**
- * 搜索
- * @param {*} props
- * @returns
- */
 const LayoutSearch = props => {
   const { keyword } = props
   const router = useRouter()
@@ -230,11 +196,6 @@ const LayoutSearch = props => {
   )
 }
 
-/**
- * 归档
- * @param {*} props
- * @returns
- */
 const LayoutArchive = props => {
   const { archivePosts } = props
   return (
@@ -254,17 +215,11 @@ const LayoutArchive = props => {
   )
 }
 
-/**
- * 文章详情
- * @param {*} props
- * @returns
- */
 const LayoutSlug = props => {
   const { post, lock, validPassword } = props
   const router = useRouter()
   const waiting404 = siteConfig('POST_WAITING_TIME_FOR_404') * 1000
   useEffect(() => {
-    // 404
     if (!post) {
       setTimeout(
         () => {
@@ -291,12 +246,10 @@ const LayoutSlug = props => {
             <article
               id='article-wrapper'
               className='subpixel-antialiased overflow-y-hidden'>
-              {/* Notion文章主体 */}
               <section className='px-5 justify-center mx-auto max-w-2xl lg:max-w-full'>
                 {post && <NotionPage post={post} />}
               </section>
 
-              {/* 分享 */}
               <ShareBar post={post} />
               {post?.type === 'Post' && (
                 <>
@@ -309,7 +262,6 @@ const LayoutSlug = props => {
 
             <div className='pt-4 border-dashed'></div>
 
-            {/* 评论互动 */}
             <div className='duration-200 overflow-x-auto bg-white dark:bg-hexo-black-gray px-3'>
               <Comment frontMatter={post} />
             </div>
@@ -320,22 +272,16 @@ const LayoutSlug = props => {
   )
 }
 
-/**
- * 404
- * @param {*} props
- * @returns
- */
 const Layout404 = props => {
   const router = useRouter()
   const { locale } = useGlobal()
   useEffect(() => {
-    // 延时3秒如果加载失败就返回首页
     setTimeout(() => {
       if (isBrowser) {
         const article = document.querySelector('#article-wrapper #notion-article')
         if (!article) {
           router.push('/').then(() => {
-            // console.log('路由变化，需要刷新页面')
+            // 路由变化，需要刷新页面
           })
         }
       }
@@ -357,11 +303,6 @@ const Layout404 = props => {
   )
 }
 
-/**
- * 分类列表
- * @param {*} props
- * @returns
- */
 const LayoutCategoryIndex = props => {
   const { categoryOptions } = props
   const { locale } = useGlobal()
@@ -395,11 +336,6 @@ const LayoutCategoryIndex = props => {
   )
 }
 
-/**
- * 标签列表
- * @param {*} props
- * @returns
- */
 const LayoutTagIndex = props => {
   const { tagOptions } = props
   const { locale } = useGlobal()

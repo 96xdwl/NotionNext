@@ -18,15 +18,13 @@ import TagGroups from './TagGroups'
 let windowTop = 0
 
 /**
- * 部分手机 WebView 首帧把头图所在的合成层放错位置（画出来比实际位置低、还被缩了一点），
- * DOM 量出来的几何却是对的，滚动一下重排又自愈。
- * 这里在首帧后强制重建一次头图图层：先设显式 identity 变换，再把 display 刷一遍。
+ * 部分手机 WebView 首帧把头图所在的合成层放错位置，DOM 量出来却是对的：
+ * 首帧后把 display 刷一遍，强制重新栅格化。
  */
 const repaintHero = () => {
   if (typeof window === 'undefined') return
   const el = document.querySelector('#header')
   if (!el) return
-  el.style.transform = 'translateZ(0)'
   const prev = el.style.display
   el.style.display = 'none'
   void el.offsetHeight
@@ -34,7 +32,7 @@ const repaintHero = () => {
 }
 
 /**
- * 仍保留位置测量：万一真的是布局把 head 挤下去，用负 margin 拉回去
+ * 万一真的是布局把头图挤下去，用负 margin 拉回去
  */
 const pinHeroInPlace = () => {
   if (typeof window === 'undefined') return
@@ -53,7 +51,7 @@ const pinHeroInPlace = () => {
 }
 
 /**
- * 临时诊断：链接带 ?debug=1 时，左上角显示布局数据，方便手机截图定位问题
+ * 临时诊断：链接带 ?debug=1 时，左上角显示布局数据
  */
 const mountDebugPanel = () => {
   if (typeof window === 'undefined') return () => {}
@@ -79,7 +77,7 @@ const mountDebugPanel = () => {
     box.textContent = [
       'build ' + ((window.__NEXT_DATA__ && window.__NEXT_DATA__.buildId) || '?'),
       'hdr(top/h) ' + r(h) + ' tf ' + (cs ? cs.transform : '-'),
-      'img(top/h) ' + r(img) + ' h ' + (ics ? ics.height : '-') + ' ' + (ics ? ics.objectFit : '-'),
+      'cover(top/h) ' + r(img) + ' h ' + (ics ? ics.height : '-') + ' ' + (ics ? ics.backgroundSize : '-'),
       'nav ' + r(n) + ' scrollY ' + window.scrollY.toFixed(0),
       'vp ' + window.innerWidth + 'x' + window.innerHeight + ' dpr ' + window.devicePixelRatio,
       'vv h ' + (vv ? vv.height.toFixed(0) : '-') + ' off ' + (vv ? vv.offsetTop.toFixed(0) : '-') + ' sc ' + (vv ? vv.scale.toFixed(3) : '-'),
@@ -135,7 +133,7 @@ const Header = props => {
   // 首帧后多次：量位置 + 重建头图图层
   useEffect(() => {
     if (!homeHero) return
-    const timers = [0, 80, 260, 700, 1400].map(ms =>
+    const timers = [0, 120, 400, 1000].map(ms =>
       window.setTimeout(() => {
         pinHeroInPlace()
         repaintHero()

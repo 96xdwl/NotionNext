@@ -1,5 +1,4 @@
 // import Image from 'next/image'
-import LazyImage from '@/components/LazyImage'
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
 import { loadExternalResource } from '@/lib/utils'
@@ -11,16 +10,13 @@ let wrapperTop = 0
 
 /**
  * 首屏区块的关键几何用内联样式固定：即使外部 CSS 晚到，hero 也不会跳，避免 CLS。
- * 注意：这里不再用 overflow:hidden —— 它在部分手机 WebView 上会把 hero 提升成独立合成层，
- * 首帧时该层被画错位置（整体下移并缩小），滚动才自愈。
  */
 const heroStyle = {
   position: 'relative',
   width: '100%',
   height: '100vh',
   minHeight: '100vh',
-  backgroundColor: '#000',
-  transform: 'translateZ(0)'
+  backgroundColor: '#000'
 }
 
 const heroInnerStyle = {
@@ -126,15 +122,21 @@ const HeroInner = props => {
         </div>
       </div>
 
-      <LazyImage
-        priority
+      {/*
+        封图用元素背景图绘制，不用 <img> + object-fit: cover：
+        Android WebView 里带 object-fit 的大图会单独成层，首帧可能被画成
+        缩小 + 错位（滚动后才自愈）。背景图走主图层绘制路径。
+      */}
+      <div
         id='header-cover'
-        alt={siteInfo?.title}
-        src={heroCover}
-        fallbackSrc={siteInfo?.pageCoverFallback || siteInfo?.pageCover}
-        width={1920}
-        height={1080}
-        className={`header-cover w-full h-screen object-cover object-center ${siteConfig('HEXO_HOME_NAV_BACKGROUND_IMG_FIXED', null, CONFIG) ? 'fixed' : ''}`}
+        className='header-cover w-full h-screen'
+        style={{
+          backgroundImage: heroCover ? `url("${heroCover}")` : 'none',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+          backgroundColor: '#000'
+        }}
       />
     </header>
   )
