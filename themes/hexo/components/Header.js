@@ -18,6 +18,27 @@ import TagGroups from './TagGroups'
 let windowTop = 0
 
 /**
+ * 部分手机浏览器首帧会把贴顶的 fixed 导航当成普通块参与布局，
+ * 把头图挤下去几十像素，顶部露出一条页面白底（手指一滑又会自己归位）。
+ * 这里在页面处于顶部时直接测量头图实际位置，用相对定位把它提回 0，
+ * 不改变文档流，main 位置不受影响；浏览器自己归位后会自动撒销补偿。
+ */
+const pinHeroInPlace = () => {
+  if (typeof window === 'undefined' || window.scrollY > 0) return
+  const el = document.querySelector('#header')
+  if (!el) return
+  const offset = parseFloat(el.style.top || '0')
+  const rectTop = el.getBoundingClientRect().top
+  if (rectTop > 1) {
+    el.style.position = 'relative'
+    el.style.zIndex = '1'
+    el.style.top = `-${Math.round(rectTop)}px`
+  } else if (rectTop < -1 && offset < 0) {
+    el.style.top = '0px'
+  }
+}
+
+/**
  * 顶部导航
  * @param {*} param0
  * @returns
@@ -50,7 +71,6 @@ const Header = props => {
     window.addEventListener('scroll', topNavStyleHandler, { passive: true })
     router.events.on('routeChangeComplete', topNavStyleHandler)
     topNavStyleHandler()
-    // 首帧 DOM 可能还没就绪，下一帧再对一次
     const raf = requestAnimationFrame(() => topNavStyleHandler())
     return () => {
       cancelAnimationFrame(raf)
@@ -59,32 +79,16 @@ const Header = props => {
     }
   }, [])
 
-  /**
-   * 手机上首次进入首页时，浏览器会把贴顶的 fixed 导航当成普通块参与一次布局，
-   * 把 hero 挤下去 40 多像素，顶部露出一条页面的白底；手指稍微一滑又会自己归位。
-   * 这里在首帧后用 1px 的瞬时滚动回位，强制浏览器重算一次 fixed 布局。
-   * 1px 不可见，用户无感。
-   */
-  const nudgeRef = useRef(false)
+  // 首帧多次测量头图位置，发现被顶栏挤下去就拉回来
   useEffect(() => {
     if (!homeHero) return
-    const nudge = () => {
-      if (typeof window === 'undefined') return
-      if (window.scrollY !== 0) return
-      try {
-        window.scrollTo({ top: 1, left: 0, behavior: 'instant' })
-        window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-        nudgeRef.current = true
-      } catch (e) {
-        window.scrollTo(0, 1)
-        window.scrollTo(0, 0)
-      }
-    }
-    const timers = [60, 320, 1000].map(ms => window.setTimeout(nudge, ms))
-    window.addEventListener('load', nudge)
+    const timers = [0, 80, 260, 600, 1200].map(ms =>
+      window.setTimeout(pinHeroInPlace, ms)
+    )
+    window.addEventListener('load', pinHeroInPlace)
     return () => {
       timers.forEach(id => window.clearTimeout(id))
-      window.removeEventListener('load', nudge)
+      window.removeEventListener('load', pinHeroInPlace)
     }
   }, [homeHero])
 
@@ -96,8 +100,13 @@ const Header = props => {
       const nav = document.querySelector('#sticky-nav')
       const header = document.querySelector('#header')
 
+      // 回到顶部时重新矫正一次头图位置
+      if (scrollS === 0) {
+        pinHeroInPlace()
+      }
+
       const headerTop = header ? header.getBoundingClientRect().top : 0
-      // 只在“头图真的铺到了顶部、而且已经滚回头图范围”时，才用白字
+      // 只在“头图真的铺到了顶部、而且已经在头图范围内”时用白字
       const overImage =
         header &&
         headerTop <= 4 &&
@@ -111,7 +120,7 @@ const Header = props => {
         nav && nav.classList.replace('dark:bg-hexo-black-gray', 'transparent')
         nav && nav.classList.replace('text-black', 'text-white')
       } else {
-        // 离开头图（或头图没顶到页边）：白底黑字，保证可读
+        // 离开头图（或头图没铺到页边）：白底黑字，保证可读
         nav && nav.classList.replace('bg-none', 'bg-white')
         nav && nav.classList.replace('border-transparent', 'border')
         nav && nav.classList.replace('shadow-none', 'drop-shadow-md')
