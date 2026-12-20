@@ -18,23 +18,27 @@ import TagGroups from './TagGroups'
 let windowTop = 0
 
 /**
- * 部分手机浏览器首帧会把贴顶的 fixed 导航当成普通块参与布局，
- * 把头图挤下去几十像素，顶部露出一条页面白底（手指一滑又会自己归位）。
- * 这里在页面处于顶部时直接测量头图实际位置，用相对定位把它提回 0，
- * 不改变文档流，main 位置不受影响；浏览器自己归位后会自动撒销补偿。
+ * 有的手机浏览器（豆包/微信内置 WebView 等）首帧会把贴顶的 fixed 导航当成普通块参与布局，
+ * 把头图整体挤下去几十像素，顶部露出一条页面白底；手指一滑浏览器重排后又自己归位。
+ *
+ * 这里不再依赖 scroll 触发重排，而是直接量头图实际位置，
+ * 用负 marginTop 把它和后面的内容一起提回去（不改文档结构与高度），
+ * 浏览器自己归位后（自然位置回 0）再把 margin 撒掉。
  */
 const pinHeroInPlace = () => {
-  if (typeof window === 'undefined' || window.scrollY > 0) return
+  if (typeof window === 'undefined') return
   const el = document.querySelector('#header')
   if (!el) return
-  const offset = parseFloat(el.style.top || '0')
+  const cur = parseFloat(el.style.marginTop || '0') || 0
   const rectTop = el.getBoundingClientRect().top
-  if (rectTop > 1) {
-    el.style.position = 'relative'
-    el.style.zIndex = '1'
-    el.style.top = `-${Math.round(rectTop)}px`
-  } else if (rectTop < -1 && offset < 0) {
-    el.style.top = '0px'
+  // 扣掉自己设的 margin，还原浏览器给的「自然位置」（文档坐标）
+  const naturalDocTop = rectTop - cur + window.scrollY
+  if (naturalDocTop > 1.5) {
+    if (Math.round(naturalDocTop) !== -cur) {
+      el.style.marginTop = `-${Math.round(naturalDocTop)}px`
+    }
+  } else if (cur < 0) {
+    el.style.marginTop = '0px'
   }
 }
 
@@ -52,9 +56,6 @@ const Header = props => {
   const showSearchButton = siteConfig('HEXO_MENU_SEARCH', false, CONFIG)
   const showRandomButton = siteConfig('HEXO_MENU_RANDOM', false, CONFIG)
 
-  /**
-   * 首页叠加了大图 hero：首帧就是全透明 + 白字，不靠 effect 补。
-   */
   const homeHero =
     router?.route === '/' && siteConfig('HEXO_HOME_BANNER_ENABLE', null, CONFIG)
 
@@ -79,16 +80,18 @@ const Header = props => {
     }
   }, [])
 
-  // 首帧多次测量头图位置，发现被顶栏挤下去就拉回来
+  // 首帧前后多次测量头图位置，发现被挤下去就拉回来
   useEffect(() => {
     if (!homeHero) return
-    const timers = [0, 80, 260, 600, 1200].map(ms =>
+    const timers = [0, 60, 160, 320, 700, 1400, 2500].map(ms =>
       window.setTimeout(pinHeroInPlace, ms)
     )
     window.addEventListener('load', pinHeroInPlace)
+    window.addEventListener('resize', pinHeroInPlace)
     return () => {
       timers.forEach(id => window.clearTimeout(id))
       window.removeEventListener('load', pinHeroInPlace)
+      window.removeEventListener('resize', pinHeroInPlace)
     }
   }, [homeHero])
 
@@ -100,17 +103,15 @@ const Header = props => {
       const nav = document.querySelector('#sticky-nav')
       const header = document.querySelector('#header')
 
-      // 回到顶部时重新矫正一次头图位置
-      if (scrollS === 0) {
+      // 每次滚动都校对一次头图位置（浏览器自己归位了就把补偿撒掉）
+      if (homeHero) {
         pinHeroInPlace()
       }
 
       const headerTop = header ? header.getBoundingClientRect().top : 0
-      // 只在“头图真的铺到了顶部、而且已经在头图范围内”时用白字
+      const headerH = header ? header.clientHeight : 0
       const overImage =
-        header &&
-        headerTop <= 4 &&
-        (scrollS < 10 || scrollS < header.clientHeight - 50)
+        header && headerTop <= 4 && (scrollS < 10 || scrollS < headerH - 50)
 
       if (overImage) {
         // 透明导航：不画底色，文字转白，靠阴影链住亮图
@@ -120,7 +121,6 @@ const Header = props => {
         nav && nav.classList.replace('dark:bg-hexo-black-gray', 'transparent')
         nav && nav.classList.replace('text-black', 'text-white')
       } else {
-        // 离开头图（或头图没铺到页边）：白底黑字，保证可读
         nav && nav.classList.replace('bg-none', 'bg-white')
         nav && nav.classList.replace('border-transparent', 'border')
         nav && nav.classList.replace('shadow-none', 'drop-shadow-md')
@@ -128,11 +128,8 @@ const Header = props => {
         nav && nav.classList.replace('text-white', 'text-black')
       }
 
-      // 导航栏不在头图里，且页面向下滚动一定程度 隐藏导航栏
       const showNav =
-        scrollS <= windowTop ||
-        scrollS < 5 ||
-        (header && scrollS <= header.clientHeight + 100)
+        scrollS <= windowTop || scrollS < 5 || (header && scrollS <= headerH + 100)
       if (!showNav) {
         nav && nav.classList.replace('top-0', '-top-20')
         windowTop = scrollS
@@ -188,11 +185,6 @@ const Header = props => {
     </>
   )
 
-  /**
-   * 顶部导航：全透明，不画底色。
-   * - 压在深色头图上：白字 + 轻阴影
-   * - 离开头图：自动转黑字，并在滚动后成白底横条
-   */
   return (
     <div
       id='top-nav'
@@ -207,7 +199,6 @@ const Header = props => {
       }}>
       <SearchDrawer cRef={searchDrawer} slot={searchDrawerSlot} />
 
-      {/* 导航栏 */}
       <div
         id='sticky-nav'
         style={{
@@ -224,7 +215,6 @@ const Header = props => {
             <Logo {...props} />
           </div>
 
-          {/* 右侧功能 */}
           <div className='mr-1 flex justify-end items-center '>
             <div className='hidden lg:flex'>
               {' '}
@@ -245,7 +235,6 @@ const Header = props => {
         </div>
       </div>
 
-      {/* 折叠侧边栏 */}
       <SideBarDrawer isOpen={isOpen} onClose={toggleSideBarClose}>
         <SideBar {...props} />
       </SideBarDrawer>
