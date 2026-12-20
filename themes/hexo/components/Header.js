@@ -128,25 +128,6 @@ const Header = props => {
     }
   }, [])
 
-  // 顶部只有站名，看完不知道自己在哪个分类里
-  const currentLabel = (() => {
-    const path = router.pathname || ''
-    const q = router.query || {}
-    if (path === '/category/[category]') {
-      return q.category ? `${locale.COMMON.CATEGORY} · ${q.category}` : ''
-    }
-    if (path === '/tag/[tag]') {
-      return q.tag ? `${locale.COMMON.TAGS} · ${q.tag}` : ''
-    }
-    if (path === '/archive') {
-      return (locale.MENU && locale.MENU.ARCHIVE) || '归档'
-    }
-    if (path === '/search' || q.s) {
-      return locale.COMMON.SEARCH || '搜索'
-    }
-    return ''
-  })()
-
   const toggleSideBarClose = () => {
     changeShow(false)
   }
@@ -305,13 +286,8 @@ const Header = props => {
           } transition-all duration-500 ease-out`}
         />
         <div className='w-full flex justify-between items-center px-4 py-2'>
-          <div className='flex min-w-0'>
+          <div className='flex'>
             <Logo {...props} />
-            {currentLabel && (
-              <span className='ml-2 self-center truncate text-xs font-light opacity-70 max-w-[42vw]'>
-                {currentLabel}
-              </span>
-            )}
           </div>
 
           <div className='mr-1 flex justify-end items-center '>
