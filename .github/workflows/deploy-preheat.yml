@@ -4,7 +4,15 @@ name: Preheat After Deploy
 # _next/static 全部换新 URL、HTML 的边缘缓存也一并失效。
 # 于是"发版后"是全站最冷的一段时间——访客会同时吃到冷启动回源（3~6s）
 # 和未压缩的裸 HTML（89~121KB）。这个 workflow 就是在新部署切上线后，
-# 立刻把全站 URL 灌进边缘缓存，把这段冷窗口压到几分钟。
+# 立刻把全站 URL 灌进边缘缓存，把这段冷窗口压到最短。
+#
+# 两处关键设计（都是 2026-12-20 实测后改的）：
+# 1) 用轮询 buildId 代替盲等 15 分钟——构建 10~15 分钟不稳定（遇到过 429 重试），
+#    EdgeOne 每次部署都会换 buildId 并清边缘缓存，所以"首页 buildId 变了"就是
+#    "新部署已上线"的准确信号，实测上线后 7 秒内就能开始预热。
+# 2) 各节点预热跑在最前面。EdgeOne 的边缘缓存是分节点的：runner 在海外，
+#    先跑的"默认节点"那几轮只暖到 runner 自己那组节点，访客命中的节点依旧是冷的。
+#    实测上一版顺序下，访客节点要等第 6 分钟、跑完三轮之后才开始被灌热。
 
 on:
   push:
@@ -26,9 +34,6 @@ jobs:
       SITE: https://blog.i5dy.com
       AE: 'gzip, deflate, br, zstd'
     steps:
-      # 以前这里是盲等 15 分钟：构建 10~15 分钟并不稳定（遇到过 429 重试），等早了暖的是
-      # 上一版的对象、等晚了新部署已经裸奔十几分钟。改成轮询 buildId——EdgeOne 每次部署
-      # 都会换 buildId 并清掉边缘缓存，所以"首页 buildId 变了"就是"新部署已上线"的准确信号。
       - name: 盯住 buildId，等新部署真正上线
         id: waitbuild
         run: |
@@ -98,24 +103,9 @@ jobs:
           mv /tmp/urls.dedup.txt /tmp/urls.txt
           echo "待预热 URL: $(wc -l < /tmp/urls.txt)"
 
-      # 新部署刚切上来那一刻，各节点、L2、编码变体可能还没全部就位（实测偶发首轮只有部分
-      # 节点落缓存），所以不赌单轮：检测到上线后立刻打一轮，+90s、+330s 各补一轮。
-      - name: 三轮预热（上线后立即 + 90s + 330s）
-        run: |
-          set -uo pipefail
-          for round in 1 2 3; do
-            echo "==== 第 $round 轮 $(date -u +%H:%M:%S) ===="
-            xargs -P 8 -I{} sh -c 'curl -sS -o /dev/null --max-time 40 -H "Accept-Encoding: $AE" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $1"' _ {} < /tmp/urls.txt
-            case "$round" in
-              1) echo "---- 等 90 秒 ----"; sleep 90 ;;
-              2) echo "---- 等 240 秒 ----"; sleep 240 ;;
-            esac
-          done
-
-      # runner 在海外，上面三轮只暖到海外那组节点；大陆访客命中的是另一批 IP，
-      # 它们在新部署后依然全是 Miss。这里按地域用 DoH(ECS) 取大陆各省实际分配的边缘 IP，
-      # 再 curl --resolve 逐个节点打一遍。三家 DoH 轮着用，任一家挂了不影响其他地域。
-      - name: 大陆各节点预热
+      # 访客真正命中的是这批节点，所以跑在最前面（原来排在最后，访客侧要等第 6 分钟）。
+      # 大陆/港澳台/新加坡/巴西等按地域用 DoH(ECS) 取实际分配的边缘 IP，再 --resolve 逐个打。
+      - name: 各节点预热（访客节点优先）
         run: |
           set -uo pipefail
           python3 - > /tmp/ips.txt <<'PYEOF'
@@ -129,6 +119,9 @@ jobs:
               ('CN-SC', '61.139.0.0/16'),
               ('CN-HB', '111.47.0.0/16'),
               ('US',    '8.8.8.0/24'),
+              ('HK',    '203.198.0.0/16'),
+              ('SG',    '103.6.0.0/16'),
+              ('BR',    '200.160.0.0/16'),
           ]
           providers = [
               ('alidns', 'https://dns.alidns.com/resolve?name=%s&type=A&edns_client_subnet=%s'),
@@ -168,6 +161,19 @@ jobs:
             xargs -P 6 -I{} sh -c 'curl -sS -o /dev/null --max-time 25 --resolve "$2:443:$3" -H "Accept-Encoding: $AE" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $3 $1"' _ {} "$HOST" "$ip" < /tmp/urls.txt
             sleep 2
           done < /tmp/ips.txt
+
+      # runner 自己那组节点再补几轮：DoH 枚举可能有遗漏、L2 与编码变体也有落定延迟。
+      - name: 默认节点补三轮（立即 + 90s + 330s）
+        run: |
+          set -uo pipefail
+          for round in 1 2 3; do
+            echo "==== 第 $round 轮 $(date -u +%H:%M:%S) ===="
+            xargs -P 8 -I{} sh -c 'curl -sS -o /dev/null --max-time 40 -H "Accept-Encoding: $AE" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $1"' _ {} < /tmp/urls.txt
+            case "$round" in
+              1) echo "---- 等 90 秒 ----"; sleep 90 ;;
+              2) echo "---- 等 240 秒 ----"; sleep 240 ;;
+            esac
+          done
 
       - name: 校验缓存与压缩
         run: |
