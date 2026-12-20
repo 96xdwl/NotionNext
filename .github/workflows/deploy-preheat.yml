@@ -154,11 +154,17 @@ jobs:
               print(ip)
           PYEOF
 
+          # 每个节点跑两遍、并发压到 4、单请求给到 60s。
+          # 原因：2026-12-20 实测并发 6 + 超时 25s 时，冷函数被同时打起来后有几个 URL
+          # 直接超时被跳过（/about、/portfolio、/search、/category/技术分享 一直没灌上），
+          # 同一个节点里就出现了"一半热一半冷"。第二遍全量重打，命中只要 0.3s，几乎不花时间。
           HOST="blog.i5dy.com"
           while read -r ip; do
             case "$ip" in ''|\#*) continue ;; esac
-            echo "---- 节点 $ip"
-            xargs -P 6 -I{} sh -c 'curl -sS -o /dev/null --max-time 25 --resolve "$2:443:$3" -H "Accept-Encoding: $AE" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $3 $1"' _ {} "$HOST" "$ip" < /tmp/urls.txt
+            for pass in 1 2; do
+              echo "---- 节点 $ip（第 $pass 遍）"
+              xargs -P 4 -I{} sh -c 'curl -sS -o /dev/null --max-time 60 --resolve "$2:443:$3" -H "Accept-Encoding: $AE" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $3 $1"' _ {} "$HOST" "$ip" < /tmp/urls.txt
+            done
             sleep 2
           done < /tmp/ips.txt
 
@@ -168,7 +174,7 @@ jobs:
           set -uo pipefail
           for round in 1 2 3; do
             echo "==== 第 $round 轮 $(date -u +%H:%M:%S) ===="
-            xargs -P 8 -I{} sh -c 'curl -sS -o /dev/null --max-time 40 -H "Accept-Encoding: $AE" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $1"' _ {} < /tmp/urls.txt
+            xargs -P 6 -I{} sh -c 'curl -sS -o /dev/null --max-time 60 -H "Accept-Encoding: $AE" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $1"' _ {} < /tmp/urls.txt
             case "$round" in
               1) echo "---- 等 90 秒 ----"; sleep 90 ;;
               2) echo "---- 等 240 秒 ----"; sleep 240 ;;
