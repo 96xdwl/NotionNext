@@ -87,6 +87,63 @@ jobs:
             fi
           done
 
+      # runner 在海外，上面三轮只暖到海外那组节点；大陆访客命中的是另一批 IP，
+      # 它们在新部署后依然全是 Miss。这里按地域用 DoH(ECS) 取大陆各省实际分配的边缘 IP，
+      # 再 curl --resolve 逐个节点打一遍。三家 DoH 轮着用，任一家挂了不影响其他地域。
+      - name: 大陆各节点预热
+        run: |
+          set -uo pipefail
+          python3 - > /tmp/ips.txt <<'PYEOF'
+          import json, sys, urllib.parse, urllib.request
+
+          host = 'blog.i5dy.com'
+          ecs = [
+              ('CN-GD', '14.215.0.0/16'),
+              ('CN-BJ', '1.180.0.0/16'),
+              ('CN-SH', '101.226.0.0/16'),
+              ('CN-SC', '61.139.0.0/16'),
+              ('CN-HB', '111.47.0.0/16'),
+              ('US',    '8.8.8.0/24'),
+          ]
+          providers = [
+              ('alidns', 'https://dns.alidns.com/resolve?name=%s&type=A&edns_client_subnet=%s'),
+              ('dnspod', 'https://doh.pub/dns-query?name=%s&type=A&edns_client_subnet=%s'),
+              ('google', 'https://dns.google/resolve?name=%s&type=A&edns_client_subnet=%s'),
+          ]
+
+          def ask(url):
+              req = urllib.request.Request(url, headers={'accept': 'application/dns-json'})
+              with urllib.request.urlopen(req, timeout=15) as r:
+                  d = json.loads(r.read().decode('utf-8', 'ignore'))
+              return [a['data'] for a in d.get('Answer', []) if a.get('type') == 1]
+
+          seen = []
+          for tag, sub in ecs:
+              ips = []
+              for pname, tpl in providers:
+                  try:
+                      ips = ask(tpl % (host, urllib.parse.quote(sub, safe='')))
+                  except Exception as e:
+                      print('# %s/%s 失败: %s' % (tag, pname, e), file=sys.stderr)
+                      continue
+                  if ips:
+                      print('# %s -> %s  (%s)' % (tag, ','.join(ips), pname), file=sys.stderr)
+                      break
+              for ip in ips:
+                  if ip not in seen:
+                      seen.append(ip)
+          for ip in seen[:12]:
+              print(ip)
+          PYEOF
+
+          HOST="blog.i5dy.com"
+          while read -r ip; do
+            case "$ip" in ''|\#*) continue ;; esac
+            echo "---- 节点 $ip"
+            xargs -P 6 -I{} sh -c 'curl -sS -o /dev/null --max-time 25 --resolve "$2:443:$3" -H "Accept-Encoding: $AE" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $3 $1"' _ {} "$HOST" "$ip" < /tmp/urls.txt
+            sleep 2
+          done < /tmp/ips.txt
+
       - name: 校验缓存与压缩
         run: |
           set -uo pipefail
