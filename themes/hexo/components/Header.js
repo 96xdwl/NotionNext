@@ -39,36 +39,6 @@ const Header = props => {
     changeShow(false)
   }
 
-  /**
-   * iOS Safari 26 的已知问题（WebKit bug 319479）：贴屏幕顶部、可被采样给
-   * 状态栏取色的 fixed/sticky 元素一旦带 backdrop-filter，Safari 就放弃用它
-   * 取色，直接回退到 html/body 的背景色（白）。首页是深色 hero 大图时，手机
-   * 顶部就会糊出一条白带，而桌面 Chrome 完全正常。
-   *
-   * 处理：①导航栏不再用 backdrop-filter；②首页（存在 header#header）把根背景
-   * 与 theme-color 压成黑色，这样即便 Safari 回退取色也不会出现白条。
-   */
-  useEffect(() => {
-    if (typeof document === 'undefined') return
-    const hasHero = !!document.querySelector('header#header')
-    if (!hasHero) return
-
-    const root = document.documentElement
-    const prevRootBg = root.style.backgroundColor
-    const meta = document.head?.querySelector('meta[name="theme-color"]')
-    const prevThemeColor = meta ? meta.getAttribute('content') : null
-
-    root.style.backgroundColor = '#000000'
-    if (meta) meta.setAttribute('content', '#000000')
-
-    return () => {
-      root.style.backgroundColor = prevRootBg
-      if (meta && prevThemeColor !== null) {
-        meta.setAttribute('content', prevThemeColor)
-      }
-    }
-  }, [])
-
   // 监听滚动
   useEffect(() => {
     window.addEventListener('scroll', topNavStyleHandler, { passive: true })
@@ -95,12 +65,12 @@ const Header = props => {
       // const textWhite = header && scrollInHeader
 
       if (scrollInHeader) {
-        nav && nav.classList.replace('bg-white', 'bg-none')
+        nav && nav.classList.replace('bg-white', 'bg-black/20')
         nav && nav.classList.replace('border', 'border-transparent')
         nav && nav.classList.replace('drop-shadow-md', 'shadow-none')
         nav && nav.classList.replace('dark:bg-hexo-black-gray', 'transparent')
       } else {
-        nav && nav.classList.replace('bg-none', 'bg-white')
+        nav && nav.classList.replace('bg-black/20', 'bg-white')
         nav && nav.classList.replace('border-transparent', 'border')
         nav && nav.classList.replace('shadow-none', 'drop-shadow-md')
         nav && nav.classList.replace('transparent', 'dark:bg-hexo-black-gray')
@@ -172,6 +142,13 @@ const Header = props => {
     </>
   )
 
+  /**
+   * iOS Safari 26 的已知问题（WebKit bug 319479）：贴屏幕顶部、全宽的 fixed
+   * 导航栏一旦带 backdrop-filter，Safari 就放弃用它给状态栏取色，直接回退到
+   * html/body 的白色背景，首页深色 hero 上方就糊出一条白带（桌面 Chrome 正常）。
+   * 处理：①不再用 backdrop-filter；②透明态给它一层极淡的黑色（bg-black/20），
+   * 让 Safari 有实际颜色可采样，而不是透明元素回退到白色；③白字加轻量阴影。
+   */
   return (
     <div id='top-nav' className='z-40'>
       <SearchDrawer cRef={searchDrawer} slot={searchDrawerSlot} />
@@ -180,7 +157,7 @@ const Header = props => {
       <div
         id='sticky-nav'
         className={
-          'top-0 duration-300 transition-all shadow-none fixed bg-none dark:bg-hexo-black-gray dark:text-gray-200 text-black w-full z-20 transform border-transparent dark:border-transparent [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]'
+          'top-0 duration-300 transition-all shadow-none fixed bg-black/20 dark:bg-hexo-black-gray dark:text-gray-200 text-black w-full z-20 transform border-transparent dark:border-transparent [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]'
         }>
         <div className='w-full flex justify-between items-center px-4 py-2'>
           <div className='flex'>
