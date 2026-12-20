@@ -18,12 +18,9 @@ import TagGroups from './TagGroups'
 let windowTop = 0
 
 /**
- * 有的手机浏览器（豆包/微信内置 WebView 等）首帧会把贴顶的 fixed 导航当成普通块参与布局，
- * 把头图整体挤下去几十像素，顶部露出一条页面白底；手指一滑浏览器重排后又自己归位。
- *
- * 这里不再依赖 scroll 触发重排，而是直接量头图实际位置，
- * 用负 marginTop 把它和后面的内容一起提回去（不改文档结构与高度），
- * 浏览器自己归位后（自然位置回 0）再把 margin 撒掉。
+ * 有的手机 WebView 首帧会把贴顶的 fixed 导航当成普通块参与布局，
+ * 把头图整体挤下去几十像素，顶部露出一条页面白底；手指一滑重排后又自己归位。
+ * 这里量头图实际位置，被挤下去就用负 marginTop 拉回去，归位后自动撒销。
  */
 const pinHeroInPlace = () => {
   if (typeof window === 'undefined') return
@@ -31,7 +28,6 @@ const pinHeroInPlace = () => {
   if (!el) return
   const cur = parseFloat(el.style.marginTop || '0') || 0
   const rectTop = el.getBoundingClientRect().top
-  // 扣掉自己设的 margin，还原浏览器给的「自然位置」（文档坐标）
   const naturalDocTop = rectTop - cur + window.scrollY
   if (naturalDocTop > 1.5) {
     if (Math.round(naturalDocTop) !== -cur) {
@@ -39,6 +35,50 @@ const pinHeroInPlace = () => {
     }
   } else if (cur < 0) {
     el.style.marginTop = '0px'
+  }
+}
+
+/**
+ * 临时诊断：访问链接带 ?debug=1 时，左上角显示一段布局数据，方便手机截图定位问题
+ */
+const mountDebugPanel = () => {
+  if (typeof window === 'undefined') return () => {}
+  if (!window.location.search.includes('debug=1')) return () => {}
+  const box = document.createElement('div')
+  box.id = 'dbg-box'
+  box.style.cssText =
+    'position:fixed;left:0;top:0;z-index:99999;background:#ffff00;color:#000;' +
+    'font:12px/1.45 monospace;padding:4px 6px;white-space:pre;pointer-events:none;max-width:100%'
+  document.body.appendChild(box)
+  const tick = () => {
+    const h = document.querySelector('#header')
+    const n = document.querySelector('#sticky-nav')
+    const tn = document.querySelector('#top-nav')
+    const th = document.querySelector('#theme-hexo')
+    const r = h ? h.getBoundingClientRect() : null
+    const kids = th
+      ? [...th.children]
+          .slice(0, 4)
+          .map(e => (e.id || e.tagName) + ':' + e.offsetHeight)
+          .join(' ')
+      : '-'
+    box.textContent = [
+      'build ' + ((window.__NEXT_DATA__ && window.__NEXT_DATA__.buildId) || '?'),
+      'headerTop ' + (r ? r.top.toFixed(0) : 'none') + ' h ' + (r ? r.height.toFixed(0) : 0),
+      'navPos ' + (n ? getComputedStyle(n).position : '-') + ' navTop ' + (n ? n.getBoundingClientRect().top.toFixed(0) : '-'),
+      'topNavPos ' + (tn ? getComputedStyle(tn).position : '-') + ' h ' + (tn ? tn.offsetHeight : '-'),
+      'themePT ' + (th ? getComputedStyle(th).paddingTop : '-') + ' bodyPT ' + getComputedStyle(document.body).paddingTop,
+      'flow ' + kids,
+      'scrollY ' + window.scrollY.toFixed(0),
+      'vp ' + window.innerWidth + 'x' + window.innerHeight + ' dpr ' + window.devicePixelRatio,
+      'themeColor ' + ((document.querySelector('meta[name="theme-color"]') || {}).content || '-')
+    ].join('\n')
+  }
+  tick()
+  const timer = window.setInterval(tick, 800)
+  return () => {
+    window.clearInterval(timer)
+    box.remove()
   }
 }
 
@@ -95,6 +135,9 @@ const Header = props => {
     }
   }, [homeHero])
 
+  // 临时诊断面板
+  useEffect(() => mountDebugPanel(), [])
+
   const throttleMs = 200
 
   const topNavStyleHandler = useCallback(
@@ -103,7 +146,6 @@ const Header = props => {
       const nav = document.querySelector('#sticky-nav')
       const header = document.querySelector('#header')
 
-      // 每次滚动都校对一次头图位置（浏览器自己归位了就把补偿撒掉）
       if (homeHero) {
         pinHeroInPlace()
       }
@@ -114,7 +156,6 @@ const Header = props => {
         header && headerTop <= 4 && (scrollS < 10 || scrollS < headerH - 50)
 
       if (overImage) {
-        // 透明导航：不画底色，文字转白，靠阴影链住亮图
         nav && nav.classList.replace('bg-white', 'bg-none')
         nav && nav.classList.replace('border', 'border-transparent')
         nav && nav.classList.replace('drop-shadow-md', 'shadow-none')
