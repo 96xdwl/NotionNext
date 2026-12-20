@@ -26,12 +26,37 @@ jobs:
       SITE: https://blog.i5dy.com
       AE: 'gzip, deflate, br, zstd'
     steps:
-      # 构建实测 10~15 分钟。提前预热填进去的是上一版的对象，新部署一上线就全废，
-      # 所以先等 15 分钟再动。
-      - name: 等 Makers 构建上线
+      # 以前这里是盲等 15 分钟：构建 10~15 分钟并不稳定（遇到过 429 重试），等早了暖的是
+      # 上一版的对象、等晚了新部署已经裸奔十几分钟。改成轮询 buildId——EdgeOne 每次部署
+      # 都会换 buildId 并清掉边缘缓存，所以"首页 buildId 变了"就是"新部署已上线"的准确信号。
+      - name: 盯住 buildId，等新部署真正上线
+        id: waitbuild
         run: |
-          echo "等待 15 分钟…… $(date -u +%H:%M:%S)"
-          sleep 900
+          set -uo pipefail
+          getbid() {
+            curl -sS -L --compressed --max-time 30 "$SITE/" 2>/dev/null \
+              | grep -o 'buildId":"[^"]*' | head -1 | sed 's/.*"//' || true
+          }
+          OLD=$(getbid)
+          echo "上线前基线 buildId=${OLD:-取不到}  $(date -u +%H:%M:%S)"
+          DEADLINE=$(( $(date +%s) + 2400 ))   # 最多盯 40 分钟
+          NEW=""
+          while [ "$(date +%s)" -lt "$DEADLINE" ]; do
+            sleep 25
+            CUR=$(getbid)
+            if [ -n "${CUR:-}" ] && [ "$CUR" != "${OLD:-}" ]; then
+              # 隔 15 秒再读一次，两次一致才算切换完成（避免读到构建中途的半成品）
+              sleep 15
+              if [ "$(getbid)" = "$CUR" ]; then NEW=$CUR; break; fi
+            fi
+          done
+          if [ -n "$NEW" ]; then
+            echo "::notice::新部署已上线 buildId=$NEW  $(date -u +%H:%M:%S)"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::40 分钟内 buildId 未变化（构建失败/回滚？）仍照常预热"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: 收集 URL（sitemap + 分类/标签详情页）
         run: |
@@ -73,18 +98,18 @@ jobs:
           mv /tmp/urls.dedup.txt /tmp/urls.txt
           echo "待预热 URL: $(wc -l < /tmp/urls.txt)"
 
-      # 构建耗时并不稳定（之前遇到过 429 重试），所以不赌单轮：
-      # 第 15 分钟、第 20 分钟、第 25 分钟各打一轮，总有一轮落在新部署之后。
-      - name: 三轮预热（间隔 5 分钟）
+      # 新部署刚切上来那一刻，各节点、L2、编码变体可能还没全部就位（实测偶发首轮只有部分
+      # 节点落缓存），所以不赌单轮：检测到上线后立刻打一轮，+90s、+330s 各补一轮。
+      - name: 三轮预热（上线后立即 + 90s + 330s）
         run: |
           set -uo pipefail
           for round in 1 2 3; do
             echo "==== 第 $round 轮 $(date -u +%H:%M:%S) ===="
             xargs -P 8 -I{} sh -c 'curl -sS -o /dev/null --max-time 40 -H "Accept-Encoding: $AE" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $1"' _ {} < /tmp/urls.txt
-            if [ "$round" != "3" ]; then
-              echo "---- 等 5 分钟 ----"
-              sleep 300
-            fi
+            case "$round" in
+              1) echo "---- 等 90 秒 ----"; sleep 90 ;;
+              2) echo "---- 等 240 秒 ----"; sleep 240 ;;
+            esac
           done
 
       # runner 在海外，上面三轮只暖到海外那组节点；大陆访客命中的是另一批 IP，
@@ -151,5 +176,5 @@ jobs:
             echo "== $u"
             curl -sS -o /dev/null -D - --max-time 40 -H "Accept-Encoding: $AE" "$u" \
               | tr -d '\r' \
-              | grep -i -E '^(HTTP/|eo-cache-status|content-encoding|content-length)' || true
+              | grep -i -E '^(HTTP/|age|eo-cache-status|content-encoding|content-length)' || true
           done
