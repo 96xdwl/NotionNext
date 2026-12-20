@@ -224,12 +224,12 @@ jobs:
             head -40 /tmp/assets.txt
 
             echo "---- 默认节点"
-            xargs -P 10 -I{} sh -c 'curl -sS -o /dev/null --max-time 30 -H "Accept-Encoding: $AE" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $1"' _ {} < /tmp/assets.txt
+            xargs -P 10 -I{} sh -c 'curl -sS --retry 3 --retry-delay 5 --retry-all-errors -o /dev/null --max-time 30 -H "Accept-Encoding: $AE" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $1"' _ {} < /tmp/assets.txt
 
             while read -r ip; do
               case "$ip" in ''|\#*) continue ;; esac
               echo "---- 节点 $ip"
-              xargs -P 8 -I{} sh -c 'curl -sS -o /dev/null --max-time 25 --resolve "$2:443:$3" -H "Accept-Encoding: $AE" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $3 $1"' _ {} "$HOST" "$ip" < /tmp/assets.txt
+              xargs -P 8 -I{} sh -c 'curl -sS --retry 3 --retry-delay 5 --retry-all-errors -o /dev/null --max-time 25 --resolve "$2:443:$3" -H "Accept-Encoding: $AE" -w "%{http_code} %{time_starttransfer}s %{size_download}B %{url_effective}\n" "$1" || echo "FAIL $3 $1"' _ {} "$HOST" "$ip" < /tmp/assets.txt
             done < /tmp/ips.txt
 
             if [ "$pass" = "1" ]; then
