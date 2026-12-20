@@ -32,11 +32,34 @@ jobs:
       HOST: blog.i5dy.com
       AE: 'gzip, deflate, br, zstd'
     steps:
-      # 构建实测 10~15 分钟；提前抓到的会是上一版的 URL，暖了也没用。
-      - name: 等 Makers 构建上线
+      # 以前盲等 25 分钟：构建 10~15 分钟并不稳定（遇到过 429 重试），等早了抓到的是上一版
+      # 的 URL、暖了没用；等晚了新 build 的 js/css/字体已经裸奔二十多分钟。
+      # 改成轮询 buildId：EdgeOne 每次部署都换 buildId 并清缓存，首页 buildId 变了即为上线。
+      - name: 盯住 buildId，等新部署真正上线
+        id: waitbuild
         run: |
-          echo "等待 25 分钟…… $(date -u +%H:%M:%S)"
-          sleep 1500
+          set -uo pipefail
+          getbid() {
+            curl -sS -L --compressed --max-time 30 "$SITE/" 2>/dev/null \
+              | grep -o 'buildId":"[^"]*' | head -1 | sed 's/.*"//' || true
+          }
+          OLD=$(getbid)
+          echo "上线前基线 buildId=${OLD:-取不到}  $(date -u +%H:%M:%S)"
+          DEADLINE=$(( $(date +%s) + 2400 ))   # 最多盯 40 分钟
+          NEW=""
+          while [ "$(date +%s)" -lt "$DEADLINE" ]; do
+            sleep 25
+            CUR=$(getbid)
+            if [ -n "${CUR:-}" ] && [ "$CUR" != "${OLD:-}" ]; then
+              sleep 15
+              if [ "$(getbid)" = "$CUR" ]; then NEW=$CUR; break; fi
+            fi
+          done
+          if [ -n "$NEW" ]; then
+            echo "::notice::新部署已上线 buildId=$NEW  $(date -u +%H:%M:%S)"
+          else
+            echo "::warning::40 分钟内 buildId 未变化（构建失败/回滚？）仍照常预热"
+          fi
 
       - name: 解析各地域边缘节点 IP
         run: |
@@ -210,8 +233,8 @@ jobs:
             done < /tmp/ips.txt
 
             if [ "$pass" = "1" ]; then
-              echo "---- 等 5 分钟，看新构建是否已切上线 ----"
-              sleep 300
+              echo "---- 等 90 秒，给边缘/L2 一点落定时间 ----"
+              sleep 90
             fi
           done
 
@@ -221,7 +244,7 @@ jobs:
           if [ -s /tmp/assets.txt ]; then
             head -3 /tmp/assets.txt | xargs -I{} curl -sS -o /dev/null -D - --max-time 40 -H "Accept-Encoding: $AE" {} \
               | tr -d '\r' \
-              | grep -i -E '^(HTTP/|eo-cache-status|content-encoding|content-length|cache-control)' || true
+              | grep -i -E '^(HTTP/|age|eo-cache-status|content-encoding|content-length|cache-control)' || true
           else
             echo "没有抓到静态资源清单"
           fi
