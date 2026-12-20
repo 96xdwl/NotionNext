@@ -59,6 +59,35 @@ const Header = props => {
     }
   }, [])
 
+  /**
+   * 手机上首次进入首页时，浏览器会把贴顶的 fixed 导航当成普通块参与一次布局，
+   * 把 hero 挤下去 40 多像素，顶部露出一条页面的白底；手指稍微一滑又会自己归位。
+   * 这里在首帧后用 1px 的瞬时滚动回位，强制浏览器重算一次 fixed 布局。
+   * 1px 不可见，用户无感。
+   */
+  const nudgeRef = useRef(false)
+  useEffect(() => {
+    if (!homeHero) return
+    const nudge = () => {
+      if (typeof window === 'undefined') return
+      if (window.scrollY !== 0) return
+      try {
+        window.scrollTo({ top: 1, left: 0, behavior: 'instant' })
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+        nudgeRef.current = true
+      } catch (e) {
+        window.scrollTo(0, 1)
+        window.scrollTo(0, 0)
+      }
+    }
+    const timers = [60, 320, 1000].map(ms => window.setTimeout(nudge, ms))
+    window.addEventListener('load', nudge)
+    return () => {
+      timers.forEach(id => window.clearTimeout(id))
+      window.removeEventListener('load', nudge)
+    }
+  }, [homeHero])
+
   const throttleMs = 200
 
   const topNavStyleHandler = useCallback(
@@ -154,7 +183,6 @@ const Header = props => {
    * 顶部导航：全透明，不画底色。
    * - 压在深色头图上：白字 + 轻阴影
    * - 离开头图：自动转黑字，并在滚动后成白底横条
-   * 头图位置用 getBoundingClientRect().top 判断，头图没铺到页边时不会误出白字。
    */
   return (
     <div
