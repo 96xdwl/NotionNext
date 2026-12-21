@@ -9,14 +9,16 @@ import { resolveArticleCopyrightText } from '@/lib/utils/articleCopyright'
 
 export default function ArticleCopyright({ post }) {
   const router = useRouter()
-  // 文章规范地址优先用 post.url（构建期算好的绝对地址，带 .html、单斜杠）
-  // 退回 siteConfig('LINK') + asPath 时会出现 https://blog.i5dy.com//xxx/58 这种双斜杠、丢后缀的错地址
-  const canonicalUrl = String(post?.url || '').trim()
+  // 文章规范地址：post.href 是构建期算好的站内路径（形如 /software/58.html），
+  // 拼上去尾斜杠的 LINK。不能用 siteConfig('LINK') + router.asPath：
+  // EdgeOne 进函数前会把 /x.html 改写成 /x，拼出来是 https://blog.i5dy.com//software/58 这种双斜杠、丢后缀的错地址。
+  // 注意 post.url 在文章对象上是不存在的（别指望它），只有分页列表项里才有。
+  const canonicalUrl = resolveCanonicalUrl(post)
   const [path, setPath] = useState(
     canonicalUrl || siteConfig('LINK') + router.asPath
   )
   useEffect(() => {
-    // 只有拿不到 canonical 的旧数据，才退回浏览器当前地址
+    // 只有拿不到站内路径的旧数据，才退回浏览器当前地址
     if (!canonicalUrl) {
       setPath(window.location.href)
     }
@@ -80,6 +82,26 @@ export default function ArticleCopyright({ post }) {
       </ul>
     </section>
   )
+}
+
+/**
+ * 拼文章在本站的规范地址：LINK（去尾斜杠）+ post.href
+ * - post.href 形如 /software/58.html，已含伪静态后缀
+ * - href 本身是外链则原样返回
+ */
+function resolveCanonicalUrl(post) {
+  const href = String(post?.href || '').trim()
+  if (!href) {
+    return ''
+  }
+  if (/^https?:\/\//i.test(href)) {
+    return href
+  }
+  const base = String(siteConfig('LINK') || '').replace(/\/+$/, '')
+  if (!base) {
+    return ''
+  }
+  return `${base}${href.startsWith('/') ? href : `/${href}`}`
 }
 
 /**
