@@ -11,6 +11,8 @@ const MAX_LIMIT = 200
 const DEFAULT_CONCURRENCY = 6
 const MAX_CONCURRENCY = 8
 const REQUEST_TIMEOUT_MS = 20000
+const MAX_ATTEMPTS = 2
+const RETRY_DELAY_MS = 1500
 /** Stay well inside maxDuration so the response can still be written. */
 const DEADLINE_MS = 100000
 
@@ -51,9 +53,8 @@ async function collectWarmPaths() {
   return paths
 }
 
-async function warmOne(origin, path, deadline) {
+async function warmAttempt(origin, path, timeout) {
   const started = Date.now()
-  const timeout = Math.max(1000, Math.min(REQUEST_TIMEOUT_MS, deadline - started))
   try {
     const response = await fetch(origin + path, {
       headers: {
@@ -66,19 +67,48 @@ async function warmOne(origin, path, deadline) {
     // Drain the body so the edge layer finishes writing the cache entry.
     await response.arrayBuffer().catch(() => null)
     return {
-      path,
       status: response.status,
       ok: response.status === 200 || response.status === 304,
       ms: Date.now() - started
     }
   } catch (error) {
     return {
-      path,
       status: 0,
       ok: false,
       ms: Date.now() - started,
       error: error?.name || 'Error'
     }
+  }
+}
+
+/**
+ * A freshly deployed origin occasionally hangs on the first hit, so a single
+ * attempt leaves the page cold; a retry almost always lands on a warm worker.
+ */
+async function warmOne(origin, path, deadline) {
+  let result = null
+  let attempts = 0
+  while (attempts < MAX_ATTEMPTS) {
+    const remaining = deadline - Date.now()
+    if (remaining < 1000) break
+    attempts++
+    result = await warmAttempt(
+      origin,
+      path,
+      Math.max(1000, Math.min(REQUEST_TIMEOUT_MS, remaining))
+    )
+    // Only transient failures are worth a second try; 4xx is a real answer.
+    if (result.ok || (result.status && result.status < 500)) break
+    if (attempts < MAX_ATTEMPTS)
+      await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS))
+  }
+  return {
+    path,
+    status: result?.status ?? 0,
+    ok: Boolean(result?.ok),
+    attempts,
+    ms: result?.ms ?? 0,
+    error: result?.error
   }
 }
 
