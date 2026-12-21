@@ -38,6 +38,23 @@ const heroInnerStyle = {
 const NARROW_COVER_MAX_WIDTH = 820
 
 /**
+ * 满屏高度改用 dvh 覆盖下面内联的 100vh。
+ *
+ * 手机上 vh 指的是「地址栏收起时」的最大可视高度：往下滑地址栏收起、
+ * 可视高度变化，hero 跟着变高变矮，后面的内容就整体位移一次，
+ * 表现就是「往下拉页面跳一下」，往上滑再跳回来。
+ * dvh 恒等于当前可见区域高度，滚动过程中不再触发这类重排。
+ * 老浏览器不认识 dvh，整段 @supports 直接忽略，仍旧用 100vh 兜底。
+ *
+ * 内联样式的优先级高于 class，所以这里必须 !important 才盖得住。
+ */
+const HERO_DVH_CSS =
+  '@supports (height:100dvh){' +
+  '#header{height:100dvh!important;min-height:100dvh!important}' +
+  '#header .header-cover{height:100dvh!important}' +
+  '}'
+
+/**
  * 把封面地址拆成「桌面原图 + 窄屏小图」两条背景图声明。
  *
  * 必应每日一图这类图源本身带 w/h 尺寸参数：1280x720 约 148KB，
@@ -138,6 +155,8 @@ const HeroInner = props => {
       {coverStyle && (
         <style dangerouslySetInnerHTML={{ __html: coverStyle.css }} />
       )}
+      {/* 满屏高度用 dvh，避免手机地址栏收起/展开时 hero 变高变矮把页面顶跳 */}
+      <style dangerouslySetInnerHTML={{ __html: HERO_DVH_CSS }} />
       <header
         id='header'
         style={{ ...heroStyle, zIndex: 1 }}

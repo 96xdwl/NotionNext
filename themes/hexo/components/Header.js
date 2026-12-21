@@ -16,6 +16,11 @@ import SideBarDrawer from './SideBarDrawer'
 import TagGroups from './TagGroups'
 
 let windowTop = 0
+// 导航条收/展的滞回阈值（像素）：累计够这么多才切换一次，避免抖动式来回弹
+const NAV_HIDE_DELTA = 120
+const NAV_SHOW_DELTA = 40
+let downAccum = 0
+let upAccum = 0
 
 /**
  * 部分手机 WebView 首帧把头图所在的合成层放错位置，DOM 量出来却是对的：
@@ -197,14 +202,37 @@ const Header = props => {
         nav && nav.classList.replace('text-white', 'text-black')
       }
 
-      const showNav =
-        scrollS <= windowTop || scrollS < 5 || (header && scrollS <= headerH + 100)
-      if (!showNav) {
-        nav && nav.classList.replace('top-0', '-top-20')
-        windowTop = scrollS
-      } else {
+      /*
+        导航条显隐改成带滞回。
+        原来是「比上一帧小 1px 就收起、大 1px 就展开」，手机上惯性滚动末尾、
+        橡皮筋回弹、手指微抖都会让方向反复翻转，导航条就在 top-0 / -top-20
+        之间来回弹，看着像页面在跳。现在必须朝同一方向累计够阈值才切一次。
+      */
+      const delta = scrollS - windowTop
+      windowTop = scrollS
+
+      // 首屏范围内始终显示，不参与滞回判断
+      if (scrollS < 5 || (header && scrollS <= headerH + 100)) {
+        downAccum = 0
+        upAccum = 0
         nav && nav.classList.replace('-top-20', 'top-0')
-        windowTop = scrollS
+        return
+      }
+
+      if (delta > 0) {
+        downAccum += delta
+        upAccum = 0
+      } else if (delta < 0) {
+        upAccum += -delta
+        downAccum = 0
+      }
+
+      if (downAccum > NAV_HIDE_DELTA) {
+        nav && nav.classList.replace('top-0', '-top-20')
+        downAccum = 0
+      } else if (upAccum > NAV_SHOW_DELTA) {
+        nav && nav.classList.replace('-top-20', 'top-0')
+        upAccum = 0
       }
     }, throttleMs)
   )
