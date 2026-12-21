@@ -9,10 +9,18 @@ import { resolveArticleCopyrightText } from '@/lib/utils/articleCopyright'
 
 export default function ArticleCopyright({ post }) {
   const router = useRouter()
-  const [path, setPath] = useState(siteConfig('LINK') + router.asPath)
+  // 文章规范地址优先用 post.url（构建期算好的绝对地址，带 .html、单斜杠）
+  // 退回 siteConfig('LINK') + asPath 时会出现 https://blog.i5dy.com//xxx/58 这种双斜杠、丢后缀的错地址
+  const canonicalUrl = String(post?.url || '').trim()
+  const [path, setPath] = useState(
+    canonicalUrl || siteConfig('LINK') + router.asPath
+  )
   useEffect(() => {
-    setPath(window.location.href)
-  })
+    // 只有拿不到 canonical 的旧数据，才退回浏览器当前地址
+    if (!canonicalUrl) {
+      setPath(window.location.href)
+    }
+  }, [canonicalUrl])
 
   const { locale } = useGlobal()
   const copyrightText = resolveArticleCopyrightText({
@@ -77,8 +85,7 @@ export default function ArticleCopyright({ post }) {
 /**
  * 读取 Notion 文章的「网址」属性，作为「原文」链接
  * - 只认 Notion 列名「网址」（该列原样映射到 post['网址']）
- * - 注意不要读 post.url：那个字段是文章在本站的规范地址（https://blog.i5dy.com/xxx.html），
- *   不是原文地址
+ * - 这里不要读 post.url：那个字段是文章在本站的规范地址（由 canonicalUrl 使用），不是原文地址
  * - 没填就是 undefined，返回空字符串，调用处整行不渲染
  * - 没带协议头的值（如 mp.weixin.qq.com/s/xxx）自动补 https://
  */
