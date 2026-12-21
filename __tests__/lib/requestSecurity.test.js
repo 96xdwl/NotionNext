@@ -51,13 +51,16 @@ it('ignores spoofed IP headers unless a trusted proxy is configured', () => {
   expect(allowPasswordAttempt(req, 240000)).toBe(true)
 })
 
-it('compares the full origin for direct TLS and HTTP requests', () => {
+it('accepts both schemes for the same host (TLS terminated upstream)', () => {
   expect(isSameOriginRequest(request())).toBe(true)
   const req = request()
+  // 平台内网明文转发时 socket.encrypted 为 false，浏览器发出的仍是 https
   req.socket.encrypted = false
-  expect(isSameOriginRequest(req)).toBe(false)
+  expect(isSameOriginRequest(req)).toBe(true)
   req.headers.origin = 'http://example.com'
   expect(isSameOriginRequest(req)).toBe(true)
+  req.headers.host = 'www.example.com'
+  expect(isSameOriginRequest(req)).toBe(false)
 })
 
 it.each(['proxy', 'vercel'])(
