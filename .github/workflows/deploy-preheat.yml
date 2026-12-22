@@ -6,13 +6,15 @@ name: Preheat After Deploy
 # 和未压缩的裸 HTML（89~121KB）。这个 workflow 就是在新部署切上线后，
 # 立刻把全站 URL 灌进边缘缓存，把这段冷窗口压到最短。
 #
-# 两处关键设计（都是 2026-12-20 实测后改的）：
+# 三处关键设计（都是实测后改的）：
 # 1) 用轮询 buildId 代替盲等 15 分钟——构建 10~15 分钟不稳定（遇到过 429 重试），
 #    EdgeOne 每次部署都会换 buildId 并清边缘缓存，所以"首页 buildId 变了"就是
 #    "新部署已上线"的准确信号，实测上线后 7 秒内就能开始预热。
 # 2) 各节点预热跑在最前面。EdgeOne 的边缘缓存是分节点的：runner 在海外，
 #    先跑的"默认节点"那几轮只暖到 runner 自己那组节点，访客命中的节点依旧是冷的。
 #    实测上一版顺序下，访客节点要等第 6 分钟、跑完三轮之后才开始被灌热。
+# 3) workflow_dispatch 手动触发时跳过 buildId 等待——手动跑的时候线上没有新构建
+#    在发生，基线就是当前版本，等下去只会白等满 40 分钟。
 
 on:
   push:
@@ -39,6 +41,8 @@ jobs:
     steps:
       - name: 盯住 buildId，等新部署真正上线
         id: waitbuild
+        # 手动触发不会伴随新构建，基线即线上版本，等下去没有意义，直接进入预热。
+        if: github.event_name != 'workflow_dispatch'
         run: |
           set -uo pipefail
           getbid() {
@@ -68,7 +72,10 @@ jobs:
 
       # 新部署一上线就先让站内自己暖一遍：/api/warm 的回源请求从函数的出口节点发出，
       # 打的是 runner 用 DoH 打不到的那批节点，而且只有 9 条核心路径、两三秒就回。
-      # 这也是 Webhook「部署成功 → /api/warm」没送达时的兜底（2026-12-21 实测 Webhook 零投递）。
+      # Webhook「部署成功 → /api/warm」是另一条独立链路：2026-12-21 实测它确实投递了，
+      # 只是当时被 401 拒掉——旧 readToken 让 Authorization: Bearer <密钥令牌> 顶掉了
+      # query 里的 token。控制台已把密钥令牌改成与 WARM_TOKEN 同值，readToken 也已改成
+      # 多通道任一命中。两条链路互为兜底，任一条通都能完成站内预热。
       - name: 站内预热 /api/warm（函数出口节点兜底）
         if: env.WARM_URL != ''
         run: |

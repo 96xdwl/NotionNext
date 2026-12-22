@@ -16,10 +16,21 @@ const RETRY_DELAY_MS = 1500
 /** Stay well inside maxDuration so the response can still be written. */
 const DEADLINE_MS = 100000
 
-const readToken = req => {
+/**
+ * Three auth channels are accepted and any single one of them is enough:
+ * `Authorization: Bearer` header, `x-warm-token` header, `?token=` query.
+ * They used to be ranked, with Bearer winning outright — so a webhook sender
+ * that attaches its own Authorization header (EdgeOne sends the 密钥令牌 as
+ * `Bearer <secret>`) silently shadowed a perfectly valid query token and the
+ * call came back 401. Any-match keeps both callers working (2026-12-21).
+ */
+const readTokens = req => {
   const auth = String(req.headers.authorization || '')
-  if (auth.startsWith('Bearer ')) return auth.slice(7)
-  return String(req.headers['x-warm-token'] || req.query?.token || '')
+  return [
+    auth.startsWith('Bearer ') ? auth.slice(7) : '',
+    String(req.headers['x-warm-token'] || ''),
+    String(req.query?.token || '')
+  ].filter(Boolean)
 }
 
 const byPublishDayDesc = (a, b) =>
@@ -41,6 +52,7 @@ async function collectWarmPaths() {
         post.href
     )
     .sort(byPublishDayDesc)
+
   const paths = []
   const seen = new Set()
   for (const value of [...CORE_PATHS, ...posts.map(post => post.href)]) {
@@ -120,6 +132,7 @@ async function warmOne(origin, path, deadline) {
  */
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store')
+
   if (req.method !== 'GET' && req.method !== 'POST') {
     res.setHeader('Allow', 'GET, POST')
     return res
@@ -132,7 +145,7 @@ export default async function handler(req, res) {
     return res
       .status(503)
       .json({ ok: false, message: 'Warming is disabled: WARM_TOKEN not set' })
-  if (readToken(req) !== token)
+  if (!readTokens(req).includes(token))
     return res.status(401).json({ ok: false, message: 'Unauthorized' })
 
   const body = req.body && typeof req.body === 'object' ? req.body : {}
@@ -181,6 +194,7 @@ export default async function handler(req, res) {
     const all = requested || (await collectWarmPaths())
     const targets = all.slice(from, from + limit)
     const nextFrom = from + targets.length >= all.length ? null : from + targets.length
+
     if (!targets.length)
       return res.status(200).json({
         ok: true,
@@ -209,6 +223,7 @@ export default async function handler(req, res) {
     const failed = results.filter(result => !result.ok)
     const warmed = results.length - failed.length
     const slowest = results.reduce((max, item) => Math.max(max, item.ms), 0)
+
     return res.status(200).json({
       ok: failed.length === 0,
       origin,
