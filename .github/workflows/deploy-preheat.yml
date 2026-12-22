@@ -33,6 +33,9 @@ jobs:
     env:
       SITE: https://blog.i5dy.com
       AE: 'gzip, deflate, br, zstd'
+      # 站内预热端点（含 token）。token 不入库，放在仓库 Secret 里；
+      # 没配这个 Secret 时，下面那步会自动跳过，workflow 照常成功。
+      WARM_URL: ${{ secrets.WARM_URL }}
     steps:
       - name: 盯住 buildId，等新部署真正上线
         id: waitbuild
@@ -62,6 +65,40 @@ jobs:
             echo "::warning::40 分钟内 buildId 未变化（构建失败/回滚？）仍照常预热"
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # 新部署一上线就先让站内自己暖一遍：/api/warm 的回源请求从函数的出口节点发出，
+      # 打的是 runner 用 DoH 打不到的那批节点，而且只有 9 条核心路径、两三秒就回。
+      # 这也是 Webhook「部署成功 → /api/warm」没送达时的兜底（2026-12-21 实测 Webhook 零投递）。
+      - name: 站内预热 /api/warm（函数出口节点兜底）
+        if: env.WARM_URL != ''
+        run: |
+          set -uo pipefail
+          call() { curl -sS --max-time 115 "$1" || true; }
+
+          OUT=""
+          for i in 1 2 3; do
+            OUT=$(call "$WARM_URL")
+            echo "$OUT"
+            case "$OUT" in *'"ok":true'*) break ;; esac
+            echo "::warning::/api/warm 第 $i 次调用未成功，10 秒后重试"
+            sleep 10
+          done
+          case "$OUT" in
+            *'"ok":true'*) ;;
+            *) echo "::warning::/api/warm 三次均未成功，跳过（不影响后面的多节点预热）"; exit 0 ;;
+          esac
+
+          # nextFrom 非 null 说明还有剩余路径，带 &from= 续跑（最多 10 次）
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            NF=$(printf '%s' "$OUT" | python3 -c 'import sys,json;d=json.load(sys.stdin);v=d.get("nextFrom");print("" if v is None else v)' 2>/dev/null || true)
+            [ -z "$NF" ] && break
+            OUT=$(call "${WARM_URL}&from=${NF}")
+            echo "$OUT"
+            case "$OUT" in
+              *'"ok":true'*) ;;
+              *) echo "::warning::续跑失败 from=$NF"; break ;;
+            esac
+          done
 
       - name: 收集 URL（sitemap + 分类/标签详情页）
         run: |
