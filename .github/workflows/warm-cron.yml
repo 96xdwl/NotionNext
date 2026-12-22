@@ -1,0 +1,46 @@
+name: Warm Cron
+
+# HTML 的 s-maxage 是 1 小时（edgeone.json），光靠「部署成功」触发一次预热
+# 只能热 1 小时，其余时间的首批访客依旧要等 SSR 回源（实测 2.5~3.6s）。
+# 这个 cron 每 30 分钟给核心路径续一次热，让全站始终落在缓存有效期内。
+#
+# 为什么独立成一个 workflow：deploy-preheat 的 waitbuild 步骤是给 push 用的，
+# 它要等 buildId 变化；cron 场景没有新构建，混在一起会白等 40 分钟。
+
+on:
+  schedule:
+    # 避开整点，减少和 GitHub 定时任务高峰的撞车
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: warm-cron
+  cancel-in-progress: false
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WARM_URL: ${{ secrets.WARM_URL }}
+    steps:
+      - name: 调 /api/warm 续热核心路径
+        if: env.WARM_URL != ''
+        run: |
+          set -uo pipefail
+          OUT=$(curl -sS --max-time 115 "$WARM_URL" || true)
+          echo "$OUT"
+          case "$OUT" in
+            *'"ok":true'*) ;;
+            *) echo "::warning::/api/warm 未返回 ok（token 变更或函数异常），跳过"; exit 0 ;;
+          esac
+          # 若一次没打全，按 nextFrom 续跑
+          for _ in 1 2 3 4 5; do
+            NF=$(printf '%s' "$OUT" | python3 -c 'import sys,json;d=json.load(sys.stdin);v=d.get("nextFrom");print("" if v is None else v)' 2>/dev/null || true)
+            [ -z "$NF" ] && break
+            OUT=$(curl -sS --max-time 115 "${WARM_URL}&from=${NF}" || true)
+            echo "$OUT"
+          done
