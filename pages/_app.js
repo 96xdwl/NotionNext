@@ -12,6 +12,7 @@ import { getBaseLayoutByTheme } from '@/themes/theme'
 import { useRouter } from 'next/router'
 import { useEffect, useMemo } from 'react'
 import TanglyMatrixBar from '@/components/TanglyMatrixBar'
+import Preloader from '@/components/Preloader'
 import { getQueryParam } from '../lib/utils'
 import ErrorHandler from '@/lib/utils/errorHandler'
 import { resolveDailyCover } from '@/lib/utils/dailyCover'
@@ -159,6 +160,9 @@ const MyApp = ({ Component, pageProps }) => {
   )
   return (
     <>
+      {!isCustomCommercialShell && (
+        <Preloader avatar={viewProps?.siteInfo?.icon} />
+      )}
       {showMatrixBar && !isCustomCommercialShell && <TanglyMatrixBar />}
       {shouldWrapClerk ? (
         <ClerkProvider localization={zhCN}>{content}</ClerkProvider>
