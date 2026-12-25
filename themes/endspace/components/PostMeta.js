@@ -1,6 +1,8 @@
 // import { siteConfig } from '@/lib/config'
-import { IconClock, IconRefresh, IconFolder, IconFileText } from '@tabler/icons-react'
-
+import IconClock from '@tabler/icons-react/dist/esm/icons/IconClock.mjs'
+import IconRefresh from '@tabler/icons-react/dist/esm/icons/IconRefresh.mjs'
+import IconFolder from '@tabler/icons-react/dist/esm/icons/IconFolder.mjs'
+import IconFileText from '@tabler/icons-react/dist/esm/icons/IconFileText.mjs'
 /**
  * PostMeta Component - Minimalist Light Industrial
  * Minimalist/futuristic metadata display

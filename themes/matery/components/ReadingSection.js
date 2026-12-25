@@ -1,6 +1,5 @@
 import SmartLink from '@/components/SmartLink'
-import { IconArrowRight } from '@tabler/icons-react'
-
+import IconArrowRight from '@tabler/icons-react/dist/esm/icons/IconArrowRight.mjs'
 const ReadingSection = ({
   children,
   description,
