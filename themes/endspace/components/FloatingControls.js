@@ -1,7 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import throttle from 'lodash.throttle'
 import { uuidToId } from 'notion-utils'
-import { IconClock, IconListTree, IconArrowUp, IconX, IconMessage } from '@tabler/icons-react'
+import IconClock from '@tabler/icons-react/dist/esm/icons/IconClock.mjs'
+import IconListTree from '@tabler/icons-react/dist/esm/icons/IconListTree.mjs'
+import IconArrowUp from '@tabler/icons-react/dist/esm/icons/IconArrowUp.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
+import IconMessage from '@tabler/icons-react/dist/esm/icons/IconMessage.mjs'
 import { siteConfig } from '@/lib/config'
 import { hasEnabledComments } from '@/lib/utils/comments'
 import { SideBar } from './SideBar'
@@ -104,10 +108,10 @@ const FloatingControls = ({ toc, ...props }) => {
 
   return (
     <>
-      {/* Container: Fixed Bottom Right */
+      {/* Container: Fixed Bottom Right */}
       /* Note: Parent must allow fixed child to escape if needed, but fixed-in-fixed usually works for viewport. */
       /* We use a fragment or simple div to hold the buttons, and put the drawer as a sibling or just rely on fixed positioning. */
-      /* Actually, to ensure proper z-indexing, let's keep them siblings. */}
+      /* Actually, to ensure proper z-indexing, let's keep them siblings. */
       
       {/* The Drawer (Mobile Sheet / Desktop Popover) */}
       <div
