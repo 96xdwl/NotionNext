@@ -1,14 +1,12 @@
 import SmartLink from '@/components/SmartLink'
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
-import {
-  IconArrowRight,
-  IconCompass,
-  IconFileText,
-  IconFolder,
-  IconFolders,
-  IconRss
-} from '@tabler/icons-react'
+import IconArrowRight from '@tabler/icons-react/dist/esm/icons/IconArrowRight.mjs'
+import IconCompass from '@tabler/icons-react/dist/esm/icons/IconCompass.mjs'
+import IconFileText from '@tabler/icons-react/dist/esm/icons/IconFileText.mjs'
+import IconFolder from '@tabler/icons-react/dist/esm/icons/IconFolder.mjs'
+import IconFolders from '@tabler/icons-react/dist/esm/icons/IconFolders.mjs'
+import IconRss from '@tabler/icons-react/dist/esm/icons/IconRss.mjs'
 import BlogPostCard from './BlogPostCard'
 import ReadingSection from './ReadingSection'
 
