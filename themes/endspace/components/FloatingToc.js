@@ -1,8 +1,8 @@
 import throttle from 'lodash.throttle'
 import { uuidToId } from 'notion-utils'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { IconListTree, IconChevronRight } from '@tabler/icons-react'
-
+import IconListTree from '@tabler/icons-react/dist/esm/icons/IconListTree.mjs'
+import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
 /**
  * FloatingToc Component - Endspace Theme Industrial Style
  * Floating TOC navigation component - right side floating panel

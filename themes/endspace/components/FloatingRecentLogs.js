@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { SideBar } from './SideBar'
-import { IconHistory, IconChevronRight } from '@tabler/icons-react'
-
+import IconHistory from '@tabler/icons-react/dist/esm/icons/IconHistory.mjs'
+import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
 /**
  * FloatingRecentLogs Component
  * Collapsible drawer for SideBar content (Recent Logs, Categories, Tags)
