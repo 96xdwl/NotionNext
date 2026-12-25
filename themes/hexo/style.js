@@ -290,11 +290,11 @@ const Style = () => {
         height: 100%;
         background: linear-gradient(
           to bottom,
-          rgba(0, 0, 0, 0.5) 0%,
-          rgba(0, 0, 0, 0.2) 10%,
-          rgba(0, 0, 0, 0) 25%,
-          rgba(0, 0, 0, 0.2) 75%,
-          rgba(0, 0, 0, 0.5) 100%
+          rgba(0, 0, 0, 0.55) 0%,
+          rgba(0, 0, 0, 0.28) 24%,
+          rgba(0, 0, 0, 0.34) 50%,
+          rgba(0, 0, 0, 0.28) 76%,
+          rgba(0, 0, 0, 0.62) 100%
         );
       }
 
@@ -365,15 +365,16 @@ const Style = () => {
         box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .07);
       }
 
-      /* Hero 标题 / 欢迎语：字距优化 + 入场淡入上移 */
+      /* Hero 标题 / 欢迎语：字距优化 + 入场淡入上移；加深阴影保证浅亮封面可读 */
       #theme-hexo .hero-title {
-        letter-spacing: .04em;
-        text-shadow: 0 2px 12px rgba(0, 0, 0, .45), 0 1px 2px rgba(0, 0, 0, .6);
+        letter-spacing: .05em;
+        font-weight: 800;
+        text-shadow: 0 2px 18px rgba(0, 0, 0, .65), 0 1px 4px rgba(0, 0, 0, .75);
         animation: hero-fade-up .8s ease both;
       }
       #theme-hexo .hero-greeting {
-        letter-spacing: .02em;
-        text-shadow: 0 1px 8px rgba(0, 0, 0, .5);
+        letter-spacing: .03em;
+        text-shadow: 0 1px 10px rgba(0, 0, 0, .6), 0 1px 2px rgba(0, 0, 0, .6);
         animation: hero-fade-up .8s .12s ease both;
       }
       @keyframes hero-fade-up {
@@ -381,22 +382,25 @@ const Style = () => {
         to { opacity: 1; transform: translateY(0); }
       }
 
-      /* Hero 分类按钮：玻璃拟态 + 悬浮上浮 */
+      /* Hero 分类按钮：玻璃拟态 + 悬浮上浮；底色加深保证白字可读，悬浮反白 */
       #theme-hexo #home-nav-button a {
-        border: 1px solid rgba(255, 255, 255, .22) !important;
-        background: rgba(255, 255, 255, .10) !important;
+        border: 1px solid rgba(255, 255, 255, .28) !important;
+        background: rgba(18, 18, 18, .20) !important;
         -webkit-backdrop-filter: blur(10px);
         backdrop-filter: blur(10px);
         border-radius: 14px;
-        letter-spacing: .03em;
-        transition: transform .22s ease, background .22s ease, border-color .22s ease, box-shadow .22s ease;
+        letter-spacing: .04em;
+        color: #fff;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
+        transition: transform .22s ease, background .22s ease, border-color .22s ease, box-shadow .22s ease, color .22s ease;
       }
       #theme-hexo #home-nav-button a:hover {
-        background: rgba(255, 255, 255, .18) !important;
-        border-color: rgba(255, 255, 255, .38) !important;
+        background: rgba(255, 255, 255, .94) !important;
+        border-color: rgba(255, 255, 255, .5) !important;
         transform: translateY(-2px);
         box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .5);
-        color: #fff !important;
+        color: #1f2937 !important;
+        text-shadow: none;
       }
 
       /* 侧栏头像描边光环 + 名字/简介层级 */
@@ -404,12 +408,65 @@ const Style = () => {
         border: 2px solid rgba(255, 255, 255, .9);
         box-shadow: 0 6px 18px -6px rgba(16, 24, 40, .35);
       }
-      #theme-hexo .info-name {
-        font-weight: 600;
-        letter-spacing: .01em;
-      }
       #theme-hexo .info-bio {
         color: var(--hexo-color-text-secondary);
+      }
+
+      /* 文章卡片标题 / 摘要排版 */
+      #theme-hexo #blog-post-card h2 {
+        line-height: 1.35;
+      }
+      #theme-hexo #blog-post-card h2 .menu-link {
+        font-weight: 700;
+      }
+      #theme-hexo #blog-post-card main {
+        line-height: 1.75;
+        color: var(--hexo-color-text);
+      }
+      /* 列表卡片之间留出更舒适的纵向间距 */
+      #theme-hexo #container .space-y-6 > * + * {
+        margin-top: 28px;
+      }
+
+      /* 侧栏统计：名字 / 数字层级 + 悬浮底色 */
+      #theme-hexo .info-name {
+        font-weight: 700;
+        letter-spacing: .01em;
+      }
+      #theme-hexo #nav > a {
+        border-radius: 12px;
+        transition: background-color .2s ease;
+      }
+      #theme-hexo #nav > a:hover {
+        background: color-mix(in srgb, var(--theme-color) 8%, transparent);
+      }
+      #theme-hexo #nav .font-semibold {
+        font-size: 1.05rem;
+        color: var(--hexo-color-title);
+      }
+
+      /* 侧栏社交图标悬浮 */
+      #theme-hexo .card .space-x-3 a {
+        color: var(--hexo-color-text-secondary);
+        transition: color .2s ease, transform .2s ease;
+      }
+      #theme-hexo .card .space-x-3 a:hover {
+        color: var(--theme-color);
+        transform: translateY(-2px);
+      }
+
+      /* 最新发布条目：悬浮底色 + 封面圆角 */
+      #theme-hexo #sideRight .card a.my-3 {
+        border-radius: 12px;
+        padding: 4px;
+        transition: background-color .2s ease;
+      }
+      #theme-hexo #sideRight .card a.my-3:hover {
+        background: color-mix(in srgb, var(--theme-color) 7%, transparent);
+      }
+      #theme-hexo #sideRight .card a.my-3 .lazy-image-placeholder,
+      #theme-hexo #sideRight .card a.my-3 img {
+        border-radius: 8px;
       }
   `}</style>
   )
