@@ -10,7 +10,7 @@ import Artalk from './Artalk'
 
 /**
  * 评论组件
- * 只有当前组件在浏览器可见范围内才会加载内容
+ * 进入文章页（客户端挂载）后即加载评论，不再等评论区滚动到可见范围
  * @param {*} param0
  * @returns
  */
@@ -33,25 +33,9 @@ const Comment = ({ frontMatter, className }) => {
     siteConfig('COMMENT_NOTION_ENABLE') === 'true'
 
   useEffect(() => {
-    // Check if the component is visible in the viewport
-    const observer = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          setShouldLoad(true)
-          observer.unobserve(entry.target)
-        }
-      })
-    })
-
-    if (commentRef.current) {
-      observer.observe(commentRef.current)
-    }
-
-    return () => {
-      if (commentRef.current) {
-        observer.unobserve(commentRef.current)
-      }
-    }
+    // 取消「评论区进入视口才加载」的懒加载：客户端挂载后即加载评论
+    if (!isBrowser) return
+    setShouldLoad(true)
   }, [frontMatter])
 
   /**
