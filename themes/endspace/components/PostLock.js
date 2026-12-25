@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { IconLock, IconAlertTriangle } from '@tabler/icons-react'
-
+import IconLock from '@tabler/icons-react/dist/esm/icons/IconLock.mjs'
+import IconAlertTriangle from '@tabler/icons-react/dist/esm/icons/IconAlertTriangle.mjs'
 /**
  * PostLock Component - Password Protection
  */

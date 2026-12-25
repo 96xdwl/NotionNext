@@ -1,8 +1,7 @@
 import SmartLink from '@/components/SmartLink'
 import { siteConfig } from '@/lib/config'
 import CONFIG from '../config'
-import { IconArrowRight } from '@tabler/icons-react'
-
+import IconArrowRight from '@tabler/icons-react/dist/esm/icons/IconArrowRight.mjs'
 /**
  * BlogPostCard Component - Minimalist Light Industrial
  * Post card with clean design
