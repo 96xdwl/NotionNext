@@ -6,10 +6,8 @@ import { useGlobal } from '@/lib/global'
 import SmartLink from '@/components/SmartLink'
 import { EndspacePlayer } from './EndspacePlayer'
 import NotionMenuIcon from './NotionMenuIcon'
-import {
-  IconBrandX,
-  IconChevronDown
-} from '@tabler/icons-react'
+import IconBrandX from '@tabler/icons-react/dist/esm/icons/IconBrandX.mjs'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
 import RadarFillIcon from 'remixicon-react/RadarFillIcon'
 import { getEndspaceActiveMenuName, getEndspaceMenuItems } from './menu'
 
