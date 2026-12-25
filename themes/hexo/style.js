@@ -329,12 +329,87 @@ const Style = () => {
 
       ${themeConsoleStyle('hexo', CONFIG)}
 
+      /* ===== 首屏美化：页面背景 / 文章卡片 / Hero / 侧栏信息卡 ===== */
+
+      /* 浅灰底叠一道极淡渐变，避免大面积死灰；深色模式保持纯黑 */
+      #theme-hexo .bg-hexo-background-gray {
+        background-image: linear-gradient(180deg, #f3f4f6 0, #f5f5f5 260px);
+      }
+      .dark #theme-hexo .bg-hexo-background-gray {
+        background-image: none;
+      }
+
+      /* 文章卡片：分层柔和阴影 + 16px 圆角，悬浮轻微抬升 */
+      #theme-hexo #blog-post-card {
+        border: 1px solid var(--hexo-color-border);
+        border-radius: 16px;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .08);
+        transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+      }
+      #theme-hexo #blog-post-card:hover {
+        transform: translateY(-4px);
+        border-color: color-mix(in srgb, var(--theme-color) 35%, var(--hexo-color-border));
+        box-shadow: 0 16px 32px -12px rgba(16, 24, 40, .22);
+      }
+      #theme-hexo #blog-post-card h2 {
+        letter-spacing: -0.01em;
+      }
+      #theme-hexo #blog-post-card main {
+        line-height: 1.75;
+      }
+
+      /* 侧栏卡片：同样的圆角与柔和阴影，静态不抬升 */
+      #theme-hexo .card {
+        border: 1px solid var(--hexo-color-border);
+        border-radius: 16px;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .07);
+      }
+
+      /* Hero 标题 / 欢迎语：字距优化 + 入场淡入上移 */
+      #theme-hexo .hero-title {
+        letter-spacing: .04em;
+        text-shadow: 0 2px 12px rgba(0, 0, 0, .45), 0 1px 2px rgba(0, 0, 0, .6);
+        animation: hero-fade-up .8s ease both;
+      }
+      #theme-hexo .hero-greeting {
+        letter-spacing: .02em;
+        text-shadow: 0 1px 8px rgba(0, 0, 0, .5);
+        animation: hero-fade-up .8s .12s ease both;
+      }
+      @keyframes hero-fade-up {
+        from { opacity: 0; transform: translateY(14px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      /* Hero 分类按钮：玻璃拟态 + 悬浮上浮 */
       #theme-hexo #home-nav-button a {
+        border: 1px solid rgba(255, 255, 255, .22) !important;
+        background: rgba(255, 255, 255, .10) !important;
+        -webkit-backdrop-filter: blur(10px);
+        backdrop-filter: blur(10px);
+        border-radius: 14px;
+        letter-spacing: .03em;
+        transition: transform .22s ease, background .22s ease, border-color .22s ease, box-shadow .22s ease;
+      }
+      #theme-hexo #home-nav-button a:hover {
+        background: rgba(255, 255, 255, .18) !important;
+        border-color: rgba(255, 255, 255, .38) !important;
+        transform: translateY(-2px);
+        box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .5);
         color: #fff !important;
       }
 
-      #theme-hexo #home-nav-button a:hover {
-        color: #000 !important;
+      /* 侧栏头像描边光环 + 名字/简介层级 */
+      #theme-hexo .info-avatar .rounded-full {
+        border: 2px solid rgba(255, 255, 255, .9);
+        box-shadow: 0 6px 18px -6px rgba(16, 24, 40, .35);
+      }
+      #theme-hexo .info-name {
+        font-weight: 600;
+        letter-spacing: .01em;
+      }
+      #theme-hexo .info-bio {
+        color: var(--hexo-color-text-secondary);
       }
   `}</style>
   )
