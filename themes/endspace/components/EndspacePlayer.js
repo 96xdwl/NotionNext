@@ -1,15 +1,12 @@
 import { useState, useEffect } from 'react'
 import { siteConfig } from '@/lib/config'
-import {
-  IconPlayerPlay,
-  IconPlayerPause,
-  IconPlayerTrackPrev,
-  IconPlayerTrackNext,
-  IconMusic,
-  IconList,
-  IconVolume,
-} from '@tabler/icons-react'
-
+import IconPlayerPlay from '@tabler/icons-react/dist/esm/icons/IconPlayerPlay.mjs'
+import IconPlayerPause from '@tabler/icons-react/dist/esm/icons/IconPlayerPause.mjs'
+import IconPlayerTrackPrev from '@tabler/icons-react/dist/esm/icons/IconPlayerTrackPrev.mjs'
+import IconPlayerTrackNext from '@tabler/icons-react/dist/esm/icons/IconPlayerTrackNext.mjs'
+import IconMusic from '@tabler/icons-react/dist/esm/icons/IconMusic.mjs'
+import IconList from '@tabler/icons-react/dist/esm/icons/IconList.mjs'
+import IconVolume from '@tabler/icons-react/dist/esm/icons/IconVolume.mjs'
 let sharedAudio = null
 let sharedAudioList = []
 let sharedPlayOrder = 'list'
