@@ -5,12 +5,18 @@ import BLOG from '@/blog.config'
 
 /**
  * 首屏头像加载遮罩
- * 对标 blog.lusyoe.com：全屏遮罩 + 居中圆形头像 + 右下角在线绿点，
- * 页面加载完成后淡出；10 秒兜底强制关闭；点击遮罩可手动关闭。
+ * 对标 blog.lusyoe.com：全屏遮罩 + 居中圆形头像 + 右下角在线绿点。
+ * 不等 window.load（那会等全部图片/资源就绪），DOM 就绪后短超时自动淡出，
+ * 冷启动或首屏大图较慢时遮罩不会一直挡住正文；10 秒兜底强制关闭；点击可手动关闭。
  *
  * 只在整站首次打开（完整加载）时出现，客户端路由切换不会重复弹出。
  */
 const FALLBACK_AVATAR = BLOG.BLOG_FAVICON
+
+/** 遮罩最长停留：DOM 就绪后约 1 秒自动放行 */
+const DISMISS_DELAY_MS = 1000
+/** 极端慢网 / 资源卡住时的兜底关闭 */
+const FALLBACK_MS = 10000
 
 const preloaderCss = `
 #loading-box{position:fixed;inset:0;z-index:1001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;user-select:none;background:radial-gradient(1200px 800px at 50% 42%, #f2f0ff 0%, #ffffff 58%);transition:opacity .25s ease,visibility .25s ease}
@@ -40,29 +46,37 @@ export default function Preloader({ avatar }) {
 
   useEffect(() => {
     let closed = false
+    let loadTimer = null
+
     const end = () => {
       if (!closed) setLoaded(true)
     }
 
-    const scheduleEnd = () => {
-      // load 之后再让一帧，避免遮罩撤掉时页面还是未绘制的裸 HTML
-      setTimeout(end, 200)
-    }
-
     if (typeof window === 'undefined') return
+
+    // 1) 固定短超时自动放行：不监听 window.load，避免被首屏大图 / 慢资源拖住。
+    const dismissTimer = setTimeout(end, DISMISS_DELAY_MS)
+
+    // 2) 页面很快加载完时（load 先到）提前淡出，不拖到 1 秒。
+    const onLoad = () => {
+      if (loadTimer) clearTimeout(loadTimer)
+      loadTimer = setTimeout(end, 200)
+    }
     if (document.readyState === 'complete') {
-      requestAnimationFrame(scheduleEnd)
+      onLoad()
     } else {
-      window.addEventListener('load', scheduleEnd, { once: true })
+      window.addEventListener('load', onLoad, { once: true })
     }
 
-    // 兜底：极端慢网 / 资源卡住时也不能让遮罩一直挡住页面
-    const fallbackTimer = setTimeout(end, 10000)
+    // 3) 兜底：极端慢网 / 资源卡住也不能让遮罩一直挡住页面。
+    const fallbackTimer = setTimeout(end, FALLBACK_MS)
 
     return () => {
       closed = true
+      clearTimeout(dismissTimer)
+      clearTimeout(loadTimer)
       clearTimeout(fallbackTimer)
-      window.removeEventListener('load', scheduleEnd)
+      window.removeEventListener('load', onLoad)
     }
   }, [])
 
