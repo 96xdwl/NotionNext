@@ -363,6 +363,17 @@ const nextConfig = {
           ]
         },
         {
+          // hexo 主题静态样式（外置自 themes/hexo/style.js）。
+          // 规则后续可能调整，先按小时级重校验；如改为长期不变的资源，可升级文件名并改用 immutable。
+          source: '/vendor/hexo/:path*',
+          headers: [
+            {
+              key: 'Cache-Control',
+              value: 'public, max-age=3600, must-revalidate'
+            }
+          ]
+        },
+        {
           source: '/:path*{/}?',
           headers: [
             // 为了博客兼容性，不做过多安全限制
