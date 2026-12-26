@@ -302,6 +302,12 @@ const Layout404 = props => {
             <h2 className='m-0 p-0'>{locale.COMMON.NOT_FOUND}</h2>
           </div>
         </div>
+        <SmartLink
+          href='/'
+          className='mt-6 inline-flex items-center gap-2 rounded-xl border border-[var(--hexo-color-border)] px-5 py-2 text-sm text-[var(--hexo-color-text)] transition-colors hover:text-[var(--theme-color)]'>
+          <i className='fas fa-home' />
+          {locale.NAV.INDEX}
+        </SmartLink>
       </div>
     </>
   )
