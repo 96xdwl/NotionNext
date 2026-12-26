@@ -468,6 +468,56 @@ const Style = () => {
       #theme-hexo #sideRight .card a.my-3 img {
         border-radius: 8px;
       }
+
+      /* ===== 文章页：外层白卡 / 上下篇导航 / 版权块；归档 / 分类索引 ===== */
+
+      /* 文章外层卡片：分层柔和阴影 + 圆角 */
+      #theme-hexo .article {
+        border: 1px solid var(--hexo-color-border);
+        border-radius: 16px;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .08);
+      }
+
+      /* 上下篇导航卡片：白底圆角 + 悬浮抬升 */
+      #theme-hexo .adjacent-card {
+        background-color: var(--hexo-color-card);
+        border: 1px solid var(--hexo-color-border);
+        border-radius: 14px;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .07);
+        transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+      }
+      #theme-hexo .adjacent-card:hover {
+        transform: translateY(-2px);
+        border-color: color-mix(in srgb, var(--theme-color) 35%, var(--hexo-color-border));
+        box-shadow: 0 12px 24px -12px rgba(16, 24, 40, .25);
+      }
+      #theme-hexo .adjacent-card .lazy-image-placeholder,
+      #theme-hexo .adjacent-card img {
+        border-radius: 8px;
+      }
+
+      /* 版权声明块：圆角（保留左侧主题色竖条） */
+      #theme-hexo article .border-indigo-500 {
+        border-radius: 12px;
+      }
+
+      /* 归档页条目：悬浮底色 + 圆角 */
+      #theme-hexo .archive-item {
+        border-radius: 10px;
+        transition: background-color .2s ease, border-color .2s ease;
+      }
+      #theme-hexo .archive-item:hover {
+        background: color-mix(in srgb, var(--theme-color) 7%, transparent);
+      }
+
+      /* 分类索引条目：圆角芯片 + 悬浮底色 */
+      #theme-hexo #category-list > a > div {
+        border-radius: 10px;
+        transition: background-color .2s ease;
+      }
+      #theme-hexo #category-list > a:hover > div {
+        background: color-mix(in srgb, var(--theme-color) 8%, transparent);
+      }
   `}</style>
   )
 }
