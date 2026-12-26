@@ -13,6 +13,9 @@ import LatestPostsGroup from './LatestPostsGroup'
 import TagGroups from './TagGroups'
 
 const HexoRecentComments = dynamic(() => import('./HexoRecentComments'))
+const HexoRecentTwikoo = dynamic(() => import('./HexoRecentTwikoo'), {
+  ssr: false
+})
 const FaceBookPage = dynamic(
   () => {
     let facebook = <></>
@@ -96,6 +99,9 @@ export default function SideRight(props) {
               <LatestPostsGroup {...props} />
             </Card>
           )}
+
+        {/* Twikoo 最近评论：置于「最新发布」下方 */}
+        {siteConfig('COMMENT_TWIKOO_ENV_ID') && <HexoRecentTwikoo />}
 
         {siteConfig('COMMENT_WALINE_SERVER_URL') &&
           siteConfig('COMMENT_WALINE_RECENT') && <HexoRecentComments />}
