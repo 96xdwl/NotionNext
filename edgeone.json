@@ -7,14 +7,6 @@
   },
   "rewrites": [
     {
-      "source": "/",
-      "destination": "/__static/index.html"
-    },
-    {
-      "source": "/__probe-rw",
-      "destination": "/__static-diag.txt"
-    },
-    {
       "source": "/sitemap.xml",
       "destination": "/sitemap-dyn.xml"
     },
