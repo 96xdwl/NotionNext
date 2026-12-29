@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * 构建期静态化（方案 D）v4
+ * 构建期静态化（方案 D）v5
  *
  * 目的：让首页在边缘静态层直接命中，彻底绕开 Node 云函数冷启动。
  *
  * 步骤：
  *  1) next build 结束后，把 .next/server/pages 下已预渲染的 .html 规范化复制到 public/__static/（保底）
- *  2) 再启动一次本地 next start（去掉 BUILD_MODE，避免构建态数据裁剪），
- *     HTTP 抓取运行时渲染的根路径完整 HTML，若比构建态副本更大则覆盖 public/__static/index.html
+ *  2) 启动一次本地 next start（去掉 BUILD_MODE），调用内置 /api/revalidate 对 / 做按需 ISR 重生成，
+ *     再抓取重生成后的完整 HTML 覆盖 public/__static/index.html
+ *     （构建期预渲染的布局是骨架屏，只有运行时重生成才带真实文章卡片）
  *  3) 统计写入 public/__static-diag.txt 便于线上核对
  *
  * 产物布局（i18n 开启）：
@@ -108,7 +109,12 @@ async function snapshotHome(diag) {
     return
   }
 
-  const env = Object.assign({}, process.env, { NODE_ENV: 'production', PORT: String(PORT) })
+  const TOKEN = 'snapshot-local-token'
+  const env = Object.assign({}, process.env, {
+    NODE_ENV: 'production',
+    PORT: String(PORT),
+    REVALIDATION_TOKEN: TOKEN
+  })
   delete env.BUILD_MODE
   delete env.NEXT_PHASE
 
@@ -124,40 +130,78 @@ async function snapshotHome(diag) {
     return
   }
 
+  const base = 'http://127.0.0.1:' + PORT
+
   try {
-    let html = ''
-    const deadline = Date.now() + 150000
-    while (Date.now() < deadline) {
+    let ready = false
+    const readyDeadline = Date.now() + 90000
+    while (Date.now() < readyDeadline && !ready) {
       await sleep(2000)
       try {
-        const res = await fetch('http://127.0.0.1:' + PORT + '/', {
-          signal: AbortSignal.timeout(60000)
-        })
-        if (res.ok) {
-          const body = await res.text()
-          if (body && body.length > 2000) {
-            html = normalizeHost(body)
-            break
-          }
-        } else {
-          diag.push('runtimeStatus=' + res.status)
-        }
+        const res = await fetch(base + '/', { signal: AbortSignal.timeout(45000) })
+        ready = res.ok
       } catch (err) {
         const msg = String(err && err.message ? err.message : err)
         if (!(msg.indexOf('abort') >= 0 || msg.indexOf('timeout') >= 0 || msg.indexOf('ECONNREFUSED') >= 0 || msg.indexOf('fetch failed') >= 0)) {
-          diag.push('runtimeFetchErr: ' + msg)
+          diag.push('runtimeReadyErr: ' + msg)
         }
       }
     }
+    if (!ready) {
+      diag.push('runtimeFail: 本地服务未就绪')
+      return
+    }
+
+    let revalidated = false
+    try {
+      const rv = await fetch(base + '/api/revalidate', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: 'Bearer ' + TOKEN
+        },
+        body: JSON.stringify({ path: '/', invalidateData: true }),
+        signal: AbortSignal.timeout(60000)
+      })
+      const body = await rv.text()
+      revalidated = rv.ok
+      diag.push('revalidateStatus=' + rv.status)
+      diag.push('revalidateBody=' + body.slice(0, 160).split(String.fromCharCode(10)).join(' ').split(String.fromCharCode(13)).join(' '))
+    } catch (err) {
+      diag.push('revalidateErr: ' + String(err && err.message ? err.message : err))
+    }
+
+    let html = ''
+    const fetchDeadline = Date.now() + 60000
+    while (Date.now() < fetchDeadline) {
+      try {
+        const res = await fetch(base + '/', { signal: AbortSignal.timeout(45000) })
+        if (res.ok) {
+          const body = normalizeHost(await res.text())
+          if (body.length > 2000 && body.indexOf('data-loading-layout') < 0) {
+            html = body
+            break
+          }
+          if (body.length > 2000) diag.push('runtimeStillSkeleton')
+        }
+      } catch (err) {
+        const msg = String(err && err.message ? err.message : err)
+        if (!(msg.indexOf('abort') >= 0 || msg.indexOf('timeout') >= 0 || msg.indexOf('fetch failed') >= 0)) {
+          diag.push('runtimeFetchErr: ' + msg)
+        }
+      }
+      await sleep(3000)
+    }
 
     if (!html) {
-      diag.push('runtimeFail: 未取到运行时首页')
+      diag.push('runtimeFail: 未取到完整运行时首页')
       return
     }
 
     diag.push('runtimeBytes=' + html.length)
     diag.push('runtimeCards=' + articleCount(html))
     diag.push('buildBytes=' + before)
+    diag.push('revalidated=' + revalidated)
 
     if (html.length > before) {
       fs.writeFileSync(dest, html)
