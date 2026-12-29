@@ -3,24 +3,23 @@
  * 构建期静态化（方案 D）
  *
  * 目的：让 SSG 页面（首页、文章页）在边缘静态层直接命中，绕开 Node 云函数冷启动。
- * 做法：next build 结束后，把 .next/server/pages 下已预渲染的 .html 复制到 public/__static/。
- *       public 目录由 Makers 边缘静态层托管且 immutable，命中后不再进入函数。
+ * 做法：next build 结束后，把已预渲染的 .html 复制到 public/__static/。
+ * public 目录由 Makers 边缘静态层托管，命中后不再进入函数。
  *
- * 说明：
- * - 仅复制静态可预渲染的页面，不碰 API、_app、_document、404/500。
- * - 内容刷新依赖下一次构建：Notion 改动需重新部署才会反映到静态副本。
- * - 任何异常都只告警、不中断构建（避免拖垮整站发布）。
+ * v2：增加产物诊断（页面清单、目录扫描结果），便于定位产物结构。
  */
 import fs from 'node:fs'
 import path from 'node:path'
 
 const root = process.cwd()
-const srcDir = path.join(root, '.next', 'server', 'pages')
+const nextDir = path.join(root, '.next')
+const srcDir = path.join(nextDir, 'server', 'pages')
 const publicDir = path.join(root, 'public')
 const outDir = path.join(publicDir, '__static')
 
-function walk(dir, base = '') {
+function walk(dir, base = '', depth = 0) {
   const result = []
+  if (depth > 6) return result
   let entries = []
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true })
@@ -31,8 +30,8 @@ function walk(dir, base = '') {
     const rel = base ? `${base}/${entry.name}` : entry.name
     const abs = path.join(dir, entry.name)
     if (entry.isDirectory()) {
-      result.push(...walk(abs, rel))
-    } else if (entry.isFile() && entry.name.endsWith('.html')) {
+      result.push(...walk(abs, rel, depth + 1))
+    } else if (entry.isFile()) {
       result.push({ abs, rel })
     }
   }
@@ -48,41 +47,72 @@ function shouldSkip(rel) {
 }
 
 function main() {
-  if (!fs.existsSync(srcDir)) {
-    console.warn('[static-export] .next/server/pages 不存在，跳过')
-    return
-  }
+  const diag = []
+  diag.push(`cwd=${root}`)
+  diag.push(`pagesDirExists=${fs.existsSync(srcDir)}`)
+  diag.push(`nextDirExists=${fs.existsSync(nextDir)}`)
+
   fs.mkdirSync(outDir, { recursive: true })
 
-  const files = walk(srcDir).filter(item => !shouldSkip(item.rel))
-  let copied = 0
-  let bytes = 0
-
-  for (const item of files) {
-    const dest = path.join(outDir, item.rel)
-    try {
-      fs.mkdirSync(path.dirname(dest), { recursive: true })
-      fs.copyFileSync(item.abs, dest)
-      copied += 1
-      bytes += fs.statSync(dest).size
-    } catch (err) {
-      console.warn('[static-export] 复制失败', item.rel, err?.message)
+  // 诊断：转存 pages-manifest，看 Next 自己怎么描述路由产物
+  for (const name of ['pages-manifest.json', 'prerender-manifest.json']) {
+    const src = path.join(nextDir, 'server', name)
+    if (fs.existsSync(src)) {
+      try {
+        fs.copyFileSync(src, path.join(outDir, `__${name}`))
+        diag.push(`copied ${name}`)
+      } catch (err) {
+        diag.push(`copy ${name} failed: ${err?.message}`)
+      }
+    } else {
+      diag.push(`missing ${name}`)
     }
   }
 
-  // 探针：验证构建期写入 public 的文件是否会被静态发布
-  try {
-    fs.writeFileSync(path.join(publicDir, '__eo-gen-probe.html'), 'gen-ok')
-  } catch (err) {
-    console.warn('[static-export] 探针写入失败', err?.message)
+  let copied = 0
+  let bytes = 0
+  let htmlFound = 0
+
+  if (fs.existsSync(srcDir)) {
+    const all = walk(srcDir)
+    diag.push(`scanTotal=${all.length}`)
+    diag.push(
+      `topLevel=${fs
+        .readdirSync(srcDir)
+        .slice(0, 30)
+        .join('|')}`
+    )
+    const htmls = all.filter(item => item.rel.endsWith('.html'))
+    htmlFound = htmls.length
+    diag.push(`htmlFound=${htmlFound}`)
+    diag.push(`htmlSample=${htmls.slice(0, 8).map(i => i.rel).join('|')}`)
+
+    for (const item of htmls) {
+      if (shouldSkip(item.rel)) continue
+      const dest = path.join(outDir, item.rel)
+      try {
+        fs.mkdirSync(path.dirname(dest), { recursive: true })
+        fs.copyFileSync(item.abs, dest)
+        copied += 1
+        bytes += fs.statSync(dest).size
+      } catch (err) {
+        diag.push(`copyFail ${item.rel}: ${err?.message}`)
+      }
+    }
   }
 
-  console.log(
-    `[static-export] 复制 ${copied} 个 HTML，合计 ${(bytes / 1024 / 1024).toFixed(2)} MB → public/__static`
-  )
-  if (!fs.existsSync(path.join(outDir, 'index.html'))) {
-    console.warn('[static-export] 警告：未发现 index.html，首页可能不是 SSG')
+  diag.push(`copied=${copied}`)
+  diag.push(`bytes=${bytes}`)
+  diag.push(`indexExists=${fs.existsSync(path.join(outDir, 'index.html'))}`)
+
+  try {
+    fs.writeFileSync(path.join(publicDir, '__eo-gen-probe.html'), 'gen-ok')
+    fs.writeFileSync(path.join(outDir, '__diag.txt'), diag.join('\n'))
+  } catch (err) {
+    console.warn('[static-export] 诊断写入失败', err?.message)
   }
+
+  console.log(`[static-export] ${diag.join(' ; ')}`)
 }
 
 try {
