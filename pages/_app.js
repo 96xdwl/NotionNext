@@ -10,7 +10,7 @@ import useAdjustStyle from '@/hooks/useAdjustStyle'
 import { GlobalContextProvider } from '@/lib/global'
 import { getBaseLayoutByTheme } from '@/themes/theme'
 import { useRouter } from 'next/router'
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import TanglyMatrixBar from '@/components/TanglyMatrixBar'
 import Preloader from '@/components/Preloader'
 import { getQueryParam } from '../lib/utils'
@@ -59,29 +59,6 @@ const MyApp = ({ Component, pageProps }) => {
     return queryTheme || notionTheme || configTheme
   }, [queryTheme, notionTheme, configTheme])
 
-  useEffect(() => {
-    const source = queryTheme
-      ? 'url:theme'
-      : notionTheme
-        ? 'notion:config'
-        : 'blog/env:config'
-    console.log(
-      '[ThemeResolver][runtime-final]',
-      JSON.stringify(
-        {
-          note: 'This is the final theme used for rendering.',
-          configTheme,
-          notionTheme: notionTheme || null,
-          queryTheme: queryTheme || null,
-          finalTheme: theme,
-          source
-        },
-        null,
-        2
-      )
-    )
-  }, [configTheme, notionTheme, queryTheme, theme])
-
   /**
    * 整体布局
    *
@@ -94,7 +71,7 @@ const MyApp = ({ Component, pageProps }) => {
 
   /**
    * 每日封面：在 App 层统一改写 siteInfo.pageCover，
-   * 所有主题（hexo / heo / matery / fuwari / next …）的 hero 都读这个字段，
+   * 所有主题（hexo / heo / matery / fuwari / next _）的 hero 都读这个字段，
    * 因此换主题不用再逐个改 Hero 组件。
    *
    * 唯一配置入口是 HOME_BANNER_IMAGE（见 lib/utils/dailyCover.js）：
