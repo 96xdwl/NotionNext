@@ -105,6 +105,15 @@
       ]
     },
     {
+      "source": "/__static/*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
       "source": "/_next/static/*",
       "headers": [
         {
