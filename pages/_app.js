@@ -8,7 +8,11 @@ import '@/styles/notion.css' //  重写部分notion样式
 
 import useAdjustStyle from '@/hooks/useAdjustStyle'
 import { GlobalContextProvider } from '@/lib/global'
-import { getBaseLayoutByTheme } from '@/themes/theme'
+import {
+  getBaseLayoutByTheme,
+  isThemeQueryAllowed,
+  resolveActiveTheme
+} from '@/themes/theme'
 import { useRouter } from 'next/router'
 import { useMemo } from 'react'
 import TanglyMatrixBar from '@/components/TanglyMatrixBar'
@@ -47,17 +51,17 @@ const MyApp = ({ Component, pageProps }) => {
 
   const route = useRouter()
   const rawQueryTheme = getQueryParam(route.asPath, 'theme')
-  const themeSwitchCfg =
-    pageProps?.NOTION_CONFIG?.THEME_SWITCH ?? BLOG.THEME_SWITCH ?? false
-  const allowThemeQuery =
-    (themeSwitchCfg === true || themeSwitchCfg === 'true') &&
-    !process.env.NEXT_PUBLIC_SITE_MODE
+  const allowThemeQuery = isThemeQueryAllowed(pageProps?.NOTION_CONFIG)
   const queryTheme = allowThemeQuery ? rawQueryTheme : null
   const notionTheme = pageProps?.NOTION_CONFIG?.THEME
   const configTheme = BLOG.THEME
   const theme = useMemo(() => {
-    return queryTheme || notionTheme || configTheme
-  }, [queryTheme, notionTheme, configTheme])
+    return resolveActiveTheme({
+      asPath: route.asPath,
+      notionConfig: pageProps?.NOTION_CONFIG,
+      fallbackTheme: configTheme
+    })
+  }, [route.asPath, pageProps?.NOTION_CONFIG, configTheme])
 
   /**
    * 整体布局
@@ -118,7 +122,11 @@ const MyApp = ({ Component, pageProps }) => {
 
   const content = (
     <AppErrorBoundary>
-      <GlobalContextProvider {...viewProps} clerkEnabled={shouldWrapClerk}>
+      <GlobalContextProvider
+        {...viewProps}
+        activeTheme={theme}
+        enableSyncThemeConfig={!isCustomCommercialShell}
+        clerkEnabled={shouldWrapClerk}>
         {isCustomCommercialShell ? (
           <>
             <SEO {...viewProps} />
