@@ -1,0 +1,47 @@
+name: sync-upstream
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.sync/**'
+      - '.github/workflows/sync-upstream.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: github.repository == '96xdwl/NotionNext'
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: prepare
+        run: |
+          git config user.name 'sync-bot'
+          git config user.email 'sync-bot@users.noreply.github.com'
+          echo "BASE=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          git remote add upstream https://github.com/notionnext-org/NotionNext.git || true
+
+      - name: merge-upstream
+        run: |
+          git fetch --no-tags upstream main
+          git merge --no-commit --no-ff -X theirs upstream/main || true
+          git rm -f .github/workflows/codeql-analysis.yml .github/workflows/deploy-docs-site.yml .github/workflows/docker-ghcr.yaml .github/workflows/stale.yml || true
+          git checkout "$BASE" -- components/LazyImage.js pages/sitemap.xml.js
+          cp .sync/pages/_app.js pages/_app.js
+          rm -rf .sync
+          git add -A
+          git status --short | head -30
+
+      - name: push
+        run: |
+          if git ls-files -u | grep -q .; then echo 'unresolved conflicts remain'; git ls-files -u; exit 1; fi
+          git commit -m 'chore: sync upstream main (9 commits) keeping local customizations'
+          git push origin HEAD:main
