@@ -34,14 +34,20 @@ jobs:
           git fetch --no-tags upstream main
           git merge --no-commit --no-ff -X theirs upstream/main || true
           git rm -f .github/workflows/codeql-analysis.yml .github/workflows/deploy-docs-site.yml .github/workflows/docker-ghcr.yaml .github/workflows/stale.yml || true
+          git checkout "$BASE" -- .github
           git checkout "$BASE" -- components/LazyImage.js pages/sitemap.xml.js
           cp .sync/pages/_app.js pages/_app.js
           rm -rf .sync
           git add -A
-          git status --short | head -30
+          echo '--- changed files ---'
+          git diff --cached --name-only | wc -l
+          echo '--- any workflow change? ---'
+          git diff --cached --name-only -- .github/workflows || true
+          git status --short | head -20
 
       - name: push
         run: |
           if git ls-files -u | grep -q .; then echo 'unresolved conflicts remain'; git ls-files -u; exit 1; fi
+          if git diff --cached --name-only -- .github/workflows | grep -q .; then echo 'workflow files changed, aborting (token cannot push workflows)'; exit 1; fi
           git commit -m 'chore: sync upstream main (9 commits) keeping local customizations'
           git push origin HEAD:main
